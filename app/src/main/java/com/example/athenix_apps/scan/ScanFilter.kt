@@ -5,5 +5,9 @@ enum class ScanFilter {
     GRAYSCALE,
     WARNA_TAJAM,
     ASLI,
-    MAGIC_COLOR
+    MAGIC_COLOR,
+    BLACKBOARD,
+    BLACKBOARD_REVERSE,
+    ECONOMY,
+    MAGIC_WEAK
 }

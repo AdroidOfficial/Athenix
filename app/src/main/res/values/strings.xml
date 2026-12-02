@@ -38,6 +38,10 @@
     <string name="edit_filter_gray">Grayscale</string>
     <string name="edit_filter_sharp">Warna Tajam</string>
     <string name="edit_filter_magic">Magic Color</string>
+    <string name="edit_filter_magic_weak">Magic Weak</string>
+    <string name="edit_filter_blackboard">Papan Hitam</string>
+    <string name="edit_filter_blackboard_reverse">Papan Hitam Terbalik</string>
+    <string name="edit_filter_economy">Ekonomi</string>
     <string name="edit_filter_original">Asli</string>
     <string name="edit_brightness">Kecerahan</string>
     <string name="edit_contrast">Kontras</string>

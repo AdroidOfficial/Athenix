@@ -238,6 +238,38 @@
                             android:checkable="true" />
 
                         <com.google.android.material.chip.Chip
+                            android:id="@+id/chipMagicWeak"
+                            style="@style/Widget.Athenix.Chip"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/edit_filter_magic_weak"
+                            android:checkable="true" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chipBlackboard"
+                            style="@style/Widget.Athenix.Chip"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/edit_filter_blackboard"
+                            android:checkable="true" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chipBlackboardReverse"
+                            style="@style/Widget.Athenix.Chip"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/edit_filter_blackboard_reverse"
+                            android:checkable="true" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chipEconomy"
+                            style="@style/Widget.Athenix.Chip"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/edit_filter_economy"
+                            android:checkable="true" />
+
+                        <com.google.android.material.chip.Chip
                             android:id="@+id/chipOriginal"
                             style="@style/Widget.Athenix.Chip"
                             android:layout_width="wrap_content"

@@ -123,6 +123,10 @@ class EditFragment : Fragment() {
             binding.chipGray to ScanFilter.GRAYSCALE,
             binding.chipSharp to ScanFilter.WARNA_TAJAM,
             binding.chipMagic to ScanFilter.MAGIC_COLOR,
+            binding.chipMagicWeak to ScanFilter.MAGIC_WEAK,
+            binding.chipBlackboard to ScanFilter.BLACKBOARD,
+            binding.chipBlackboardReverse to ScanFilter.BLACKBOARD_REVERSE,
+            binding.chipEconomy to ScanFilter.ECONOMY,
             binding.chipOriginal to ScanFilter.ASLI
         )
 

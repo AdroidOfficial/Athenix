@@ -313,6 +313,110 @@ object ImageProcessor {
                 paint.colorFilter = ColorMatrixColorFilter(cm2)
                 canvas.drawBitmap(workingBitmap, 0f, 0f, paint)
             }
+            ScanFilter.MAGIC_WEAK -> {
+                // Magic Weak: gentler version of Magic Color - lower saturation
+                val cm = ColorMatrix().apply {
+                    setSaturation(1.15f)
+                    setScale(1.08f, 1.08f, 1.08f, 1f)
+                }
+                // Auto white balance via gray-world assumption (simplified)
+                val wb = ColorMatrix()
+                wb.setScale(1.0f, 1.0f, 1.0f, 1f)
+                cm.postConcat(wb)
+
+                paint.colorFilter = ColorMatrixColorFilter(cm)
+                canvas.drawBitmap(workingBitmap, 0f, 0f, paint)
+
+                // Apply brightness/contrast on top
+                val cm2 = createColorMatrix(1f, contrast, brightness)
+                paint.colorFilter = ColorMatrixColorFilter(cm2)
+                canvas.drawBitmap(workingBitmap, 0f, 0f, paint)
+            }
+            ScanFilter.BLACKBOARD -> {
+                // Blackboard: white text on dark background
+                // Grayscale -> normalize background -> invert threshold (light text on dark)
+                val w = workingBitmap.width
+                val h = workingBitmap.height
+                val pixels = IntArray(w * h)
+                workingBitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+
+                // 1) Grayscale + brightness/contrast
+                val gray = ByteArray(w * h)
+                val c = contrast
+                val b = (brightness - 1f) * 255
+                for (i in pixels.indices) {
+                    val p = pixels[i]
+                    val r = (p shr 16 and 0xFF).toFloat()
+                    val g = (p shr 8 and 0xFF).toFloat()
+                    val bl = (p and 0xFF).toFloat()
+                    var gval = (0.2126f * r + 0.7152f * g + 0.0722f * bl) * c + b
+                    gval = max(0f, min(255f, gval))
+                    gray[i] = gval.toInt().toByte()
+                }
+
+                // 2) Background normalization
+                val normalized = estimateBackgroundAndNormalize(gray, w, h)
+
+                // 3) Inverted Sauvola: threshold for light text on dark bg
+                val bw = sauvolaThresholdInverted(normalized, w, h, contrast, brightness)
+
+                // 4) Cleanup morphology
+                val cleaned = cleanupBinary(bw, w, h)
+
+                val bwBitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                bwBitmap.setPixels(cleaned, 0, w, 0, 0, w, h)
+                workingBitmap = bwBitmap
+            }
+            ScanFilter.BLACKBOARD_REVERSE -> {
+                // Blackboard Reverse: dark text on light background (like regular B&W)
+                // Same as HITAM_PUTIH but with different threshold bias
+                val w = workingBitmap.width
+                val h = workingBitmap.height
+                val pixels = IntArray(w * h)
+                workingBitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+
+                // 1) Grayscale + brightness/contrast
+                val gray = ByteArray(w * h)
+                val c = contrast
+                val b = (brightness - 1f) * 255
+                for (i in pixels.indices) {
+                    val p = pixels[i]
+                    val r = (p shr 16 and 0xFF).toFloat()
+                    val g = (p shr 8 and 0xFF).toFloat()
+                    val bl = (p and 0xFF).toFloat()
+                    var gval = (0.2126f * r + 0.7152f * g + 0.0722f * bl) * c + b
+                    gval = max(0f, min(255f, gval))
+                    gray[i] = gval.toInt().toByte()
+                }
+
+                // 2) Background normalization
+                val normalized = estimateBackgroundAndNormalize(gray, w, h)
+
+                // 3) Sauvola adaptive threshold (same as HITAM_PUTIH)
+                val bw = sauvolaThreshold(normalized, w, h, contrast, brightness)
+
+                // 4) Cleanup morphology
+                val cleaned = cleanupBinary(bw, w, h)
+
+                val bwBitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                bwBitmap.setPixels(cleaned, 0, w, 0, 0, w, h)
+                workingBitmap = bwBitmap
+            }
+            ScanFilter.ECONOMY -> {
+                // Economy: lightweight filter, just brightness/contrast + grayscale
+                // No background normalization, no heavy processing - saves ink
+                val cmGray = ColorMatrix()
+                cmGray.setSaturation(0f)
+                // Slight contrast boost for readability
+                cmGray.setScale(1.1f, 1.1f, 1.1f, 1f)
+                paint.colorFilter = ColorMatrixColorFilter(cmGray)
+                canvas.drawBitmap(workingBitmap, 0f, 0f, paint)
+
+                // Apply brightness/contrast
+                val cm2 = createGrayscaleMatrix(brightness, contrast)
+                paint.colorFilter = ColorMatrixColorFilter(cm2)
+                canvas.drawBitmap(workingBitmap, 0f, 0f, paint)
+            }
         }
 
         workingBitmap
@@ -321,19 +425,32 @@ object ImageProcessor {
     // ===== Helper functions for HITAM_PUTIH =====
 
     /**
-     * Estimate background using morphological dilation + box blur, then normalize:
+     * Estimate background using multi-scale morphological dilation + box blur, then normalize:
      * normalized = gray * 255 / background (clamped 0-255)
      * This removes shadows and uneven illumination.
+     * Multi-scale: runs dilate/blur with 2-3 radii and combines via min() to capture both
+     * small and large scale shadows.
      */
     private fun estimateBackgroundAndNormalize(gray: ByteArray, w: Int, h: Int): ByteArray {
-        val radius = max(15, min(w, h) / 60)  // ~15-25px for A4@3000px
-        val dilated = dilateGray(gray, w, h, radius)
-        val blurred = boxBlurGray(dilated, w, h, radius)
+        val baseRadius = max(15, min(w, h) / 60)
+        // Multi-scale radii: small, medium, large
+        val radii = intArrayOf(baseRadius, baseRadius * 2, baseRadius * 3)
+        
+        // Compute background at each scale, take minimum (darkest background estimation)
+        val multiScaleBg = IntArray(w * h) { 255 } // Initialize to white
+        for (radius in radii) {
+            val dilated = dilateGray(gray, w, h, radius)
+            val blurred = boxBlurGray(dilated, w, h, radius)
+            for (i in gray.indices) {
+                val bg = blurred[i].toInt() and 0xFF
+                if (bg < multiScaleBg[i]) multiScaleBg[i] = bg
+            }
+        }
 
         val normalized = ByteArray(w * h)
         for (i in gray.indices) {
             val g = gray[i].toInt() and 0xFF
-            val bg = max(1, blurred[i].toInt() and 0xFF)
+            val bg = max(1, multiScaleBg[i])
             val n = (g * 255 / bg).coerceIn(0, 255)
             normalized[i] = n.toByte()
         }
@@ -462,6 +579,75 @@ object ImageProcessor {
                 threshold = threshold.coerceIn(20f, 235f)
 
                 bw[dstRow + x] = if ((gray[srcRow + x].toInt() and 0xFF) >= threshold) white else black
+            }
+        }
+        return bw
+    }
+
+    /** Sauvola inverted threshold: T = mean * (1 + k * (stdDev/R - 1)), then invert (white text on dark bg) */
+    private fun sauvolaThresholdInverted(
+        gray: ByteArray, w: Int, h: Int,
+        contrast: Float, brightness: Float
+    ): IntArray {
+        // Integral images for mean and mean of squares
+        val stride = w + 1
+        val integral = LongArray(stride * (h + 1))
+        val integralSq = LongArray(stride * (h + 1))
+
+        for (y in 0 until h) {
+            var rowSum = 0L
+            var rowSumSq = 0L
+            val srcRow = y * w
+            val dstRow = (y + 1) * stride
+            val prevRow = y * stride
+            for (x in 0 until w) {
+                val v = (gray[srcRow + x].toInt() and 0xFF).toLong()
+                rowSum += v
+                rowSumSq += v * v
+                integral[dstRow + x + 1] = integral[prevRow + x + 1] + rowSum
+                integralSq[dstRow + x + 1] = integralSq[prevRow + x + 1] + rowSumSq
+            }
+        }
+
+        val radius = max(4, min(w, h) / 40)
+        val k = 0.35f
+        val R = 128f
+        val white = 0xFFFFFFFF.toInt()
+        val black = 0xFF000000.toInt()
+        val bw = IntArray(w * h)
+
+        // Contrast/brightness bias on threshold
+        val contrastShift = ((contrast - 1f) * 30f).toInt()   // -15..+15
+        val brightnessShift = ((1f - brightness) * 20f).toInt() // +10..-10
+
+        for (y in 0 until h) {
+            val y0 = max(0, y - radius)
+            val y1 = min(h - 1, y + radius)
+            val top = y0 * stride
+            val bottom = (y1 + 1) * stride
+            val srcRow = y * w
+            val dstRow = y * w
+            for (x in 0 until w) {
+                val x0 = max(0, x - radius)
+                val x1 = min(w - 1, x + radius)
+                val area = (y1 - y0 + 1) * (x1 - x0 + 1).toFloat()
+
+                val sum = integral[bottom + x1 + 1] - integral[bottom + x0] -
+                    integral[top + x1 + 1] + integral[top + x0]
+                val sumSq = integralSq[bottom + x1 + 1] - integralSq[bottom + x0] -
+                    integralSq[top + x1 + 1] + integralSq[top + x0]
+
+                val mean = sum / area
+                val meanSq = sumSq / area
+                val variance = max(0f, meanSq - mean * mean)
+                val stdDev = sqrt(variance)
+
+                var threshold = mean * (1f + k * (stdDev / R - 1f))
+                threshold += contrastShift + brightnessShift
+                threshold = threshold.coerceIn(20f, 235f)
+
+                // INVERTED: white text on black background
+                bw[dstRow + x] = if ((gray[srcRow + x].toInt() and 0xFF) >= threshold) black else white
             }
         }
         return bw

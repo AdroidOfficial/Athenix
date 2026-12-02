@@ -14,6 +14,7 @@ import com.example.athenix_apps.data.AppDatabase
 import com.example.athenix_apps.data.HistoryEntity
 import com.example.athenix_apps.data.HistoryItem
 import com.example.athenix_apps.data.HistoryRepository
+import com.example.athenix_apps.scan.DocumentScannerHelper
 import com.example.athenix_apps.scan.ImageProcessor
 import com.example.athenix_apps.scan.PdfExporter
 import com.example.athenix_apps.scan.ScanFilter
@@ -112,11 +113,15 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
                 _originalFileName.value = displayName
 
                 val bitmap = ImageProcessor.loadBitmap(getApplication(), uri, 1280)
-                _previewBitmap.value = bitmap
+                
+                // Auto-crop document detection
+                val croppedBitmap = DocumentScannerHelper.scanAndCrop(getApplication(), bitmap)
+                val finalBitmap = croppedBitmap ?: bitmap
+                _previewBitmap.value = finalBitmap
 
                 // Set default corners (inset from edges)
-                val w = bitmap.width.toFloat()
-                val h = bitmap.height.toFloat()
+                val w = finalBitmap.width.toFloat()
+                val h = finalBitmap.height.toFloat()
                 val inset = 20f
                 _corners.value = listOf(
                     PointF(inset, inset),
