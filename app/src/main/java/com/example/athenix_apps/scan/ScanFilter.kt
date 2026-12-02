@@ -4,5 +4,6 @@ enum class ScanFilter {
     HITAM_PUTIH,
     GRAYSCALE,
     WARNA_TAJAM,
-    ASLI
+    ASLI,
+    MAGIC_COLOR
 }

@@ -56,7 +56,7 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
     private val _rotation = MutableStateFlow<Int>(0)
     val rotation = _rotation.asStateFlow()
 
-    private val _filter = MutableStateFlow<ScanFilter>(ScanFilter.HITAM_PUTIH)
+    private val _filter = MutableStateFlow<ScanFilter>(ScanFilter.GRAYSCALE)
     val filter = _filter.asStateFlow()
 
     private val _brightness = MutableStateFlow<Float>(1.0f)
@@ -99,7 +99,7 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
     fun onImageChosen(uri: Uri) {
         _selectedUri.value = uri
         _rotation.value = 0
-        _filter.value = ScanFilter.HITAM_PUTIH
+        _filter.value = ScanFilter.GRAYSCALE
         _brightness.value = 1.0f
         _contrast.value = 1.0f
         _showOriginal.value = false
@@ -343,7 +343,7 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
         _previewBitmap.value = null
         _corners.value = emptyList()
         _rotation.value = 0
-        _filter.value = ScanFilter.HITAM_PUTIH
+        _filter.value = ScanFilter.GRAYSCALE
         _brightness.value = 1.0f
         _contrast.value = 1.0f
         _showOriginal.value = false

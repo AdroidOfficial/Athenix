@@ -37,6 +37,7 @@
     <string name="edit_filter_bw">Hitam Putih</string>
     <string name="edit_filter_gray">Grayscale</string>
     <string name="edit_filter_sharp">Warna Tajam</string>
+    <string name="edit_filter_magic">Magic Color</string>
     <string name="edit_filter_original">Asli</string>
     <string name="edit_brightness">Kecerahan</string>
     <string name="edit_contrast">Kontras</string>

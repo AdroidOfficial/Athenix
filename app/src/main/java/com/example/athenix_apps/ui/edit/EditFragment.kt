@@ -122,6 +122,7 @@ class EditFragment : Fragment() {
             binding.chipBw to ScanFilter.HITAM_PUTIH,
             binding.chipGray to ScanFilter.GRAYSCALE,
             binding.chipSharp to ScanFilter.WARNA_TAJAM,
+            binding.chipMagic to ScanFilter.MAGIC_COLOR,
             binding.chipOriginal to ScanFilter.ASLI
         )
 
