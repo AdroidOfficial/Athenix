@@ -1,0 +1,50 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Base application theme. -->
+    <style name="Theme.Athenix" parent="Theme.Material3.Light.NoActionBar">
+        <!-- Primary brand color -->
+        <item name="colorPrimary">@color/navy_blue</item>
+        <item name="colorPrimaryVariant">@color/navy_blue</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <!-- Secondary brand color -->
+        <item name="colorSecondary">@color/blue_600</item>
+        <item name="colorSecondaryVariant">@color/blue_600</item>
+        <item name="colorOnSecondary">@color/white</item>
+        <!-- Tertiary brand color -->
+        <item name="colorTertiary">@color/blue_400</item>
+        <item name="colorOnTertiary">@color/slate_900</item>
+        <!-- Surface colors -->
+        <item name="colorSurface">@color/white</item>
+        <item name="colorOnSurface">@color/slate_900</item>
+        <!-- Background -->
+        <item name="android:colorBackground">@color/slate_50</item>
+        <item name="colorBackgroundFloating">@color/slate_50</item>
+        <!-- Error -->
+        <item name="colorError">@color/blue_400</item>
+        <item name="colorOnError">@color/white</item>
+        <!-- Outline -->
+        <item name="colorOutline">@color/slate_900</item>
+        <item name="colorOutlineVariant">@color/slate_200</item>
+        <!-- Status bar and navigation bar -->
+        <item name="android:statusBarColor">@color/slate_50</item>
+        <item name="android:navigationBarColor">@color/slate_50</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <!-- Typography -->
+        <item name="android:fontFamily">@font/nunito_regular</item>
+        <item name="textAppearanceHeadlineLarge">@style/TextAppearance.Athenix.HeadlineLarge</item>
+        <item name="textAppearanceHeadlineMedium">@style/TextAppearance.Athenix.HeadlineMedium</item>
+        <item name="textAppearanceTitleMedium">@style/TextAppearance.Athenix.TitleMedium</item>
+        <item name="textAppearanceBodyLarge">@style/TextAppearance.Athenix.BodyLarge</item>
+        <item name="textAppearanceBodyMedium">@style/TextAppearance.Athenix.BodyMedium</item>
+        <item name="textAppearanceLabelLarge">@style/TextAppearance.Athenix.LabelLarge</item>
+        <!-- Shapes -->
+        <item name="shapeAppearanceCornerSmall">@style/ShapeAppearance.Athenix.Small</item>
+        <item name="shapeAppearanceCornerMedium">@style/ShapeAppearance.Athenix.Medium</item>
+        <item name="shapeAppearanceCornerLarge">@style/ShapeAppearance.Athenix.Large</item>
+        <!-- Widget styles -->
+        <item name="materialButtonStyle">@style/Widget.Athenix.Button.Primary</item>
+        <item name="chipStyle">@style/Widget.Athenix.Chip</item>
+        <item name="materialCardViewStyle">@style/Widget.Athenix.Card</item>
+        <item name="sliderStyle">@style/Widget.Athenix.Slider</item>
+    </style>
+</resources>

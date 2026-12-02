@@ -1,0 +1,180 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Text Appearances -->
+    <style name="TextAppearance.Athenix.HeadlineLarge" parent="TextAppearance.Material3.HeadlineLarge">
+        <item name="android:textSize">28sp</item>
+        <item name="android:fontFamily">@font/nunito_extrabold</item>
+        <item name="android:textColor">@color/slate_900</item>
+        <item name="android:lineSpacingExtra">8sp</item>
+    </style>
+
+    <style name="TextAppearance.Athenix.HeadlineMedium" parent="TextAppearance.Material3.HeadlineMedium">
+        <item name="android:textSize">22sp</item>
+        <item name="android:fontFamily">@font/nunito_bold</item>
+        <item name="android:textColor">@color/slate_900</item>
+        <item name="android:lineSpacingExtra">6sp</item>
+    </style>
+
+    <style name="TextAppearance.Athenix.TitleMedium" parent="TextAppearance.Material3.TitleMedium">
+        <item name="android:textSize">16sp</item>
+        <item name="android:fontFamily">@font/nunito_semibold</item>
+        <item name="android:textColor">@color/slate_900</item>
+        <item name="android:lineSpacingExtra">8sp</item>
+    </style>
+
+    <style name="TextAppearance.Athenix.BodyLarge" parent="TextAppearance.Material3.BodyLarge">
+        <item name="android:textSize">16sp</item>
+        <item name="android:fontFamily">@font/nunito_regular</item>
+        <item name="android:textColor">@color/slate_900</item>
+        <item name="android:lineSpacingExtra">8sp</item>
+    </style>
+
+    <style name="TextAppearance.Athenix.BodyMedium" parent="TextAppearance.Material3.BodyMedium">
+        <item name="android:textSize">14sp</item>
+        <item name="android:fontFamily">@font/nunito_regular</item>
+        <item name="android:textColor">@color/slate_900</item>
+        <item name="android:lineSpacingExtra">6sp</item>
+    </style>
+
+    <style name="TextAppearance.Athenix.LabelLarge" parent="TextAppearance.Material3.LabelLarge">
+        <item name="android:textSize">14sp</item>
+        <item name="android:fontFamily">@font/nunito_semibold</item>
+        <item name="android:textColor">@color/slate_900</item>
+        <item name="android:lineSpacingExtra">4sp</item>
+    </style>
+
+    <!-- Shape Appearances -->
+    <style name="ShapeAppearance.Athenix.Small" parent="ShapeAppearance.Material3.SmallComponent">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">6dp</item>
+    </style>
+
+    <style name="ShapeAppearance.Athenix.Medium" parent="ShapeAppearance.Material3.MediumComponent">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">12dp</item>
+    </style>
+
+    <style name="ShapeAppearance.Athenix.Large" parent="ShapeAppearance.Material3.LargeComponent">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">20dp</item>
+    </style>
+
+    <!-- Widget Styles -->
+    <!-- Primary Button: solid navy, white text, 52dp height, 12dp radius -->
+    <style name="Widget.Athenix.Button.Primary" parent="Widget.Material3.Button">
+        <item name="backgroundTint">@color/navy_blue</item>
+        <item name="android:textColor">@color/white</item>
+        <item name="android:minHeight">52dp</item>
+        <item name="cornerRadius">12dp</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:elevation">0dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:fontFamily">@font/nunito_semibold</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+
+    <!-- Secondary Button: white fill, 2dp blue_600 outline, slate_900 text -->
+    <style name="Widget.Athenix.Button.Secondary" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="backgroundTint">@color/white</item>
+        <item name="android:textColor">@color/slate_900</item>
+        <item name="android:minHeight">52dp</item>
+        <item name="cornerRadius">12dp</item>
+        <item name="strokeColor">@color/blue_600</item>
+        <item name="strokeWidth">2dp</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:elevation">0dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:fontFamily">@font/nunito_semibold</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+
+    <!-- Text Button: slate_900 text, 48dp touch area -->
+    <style name="Widget.Athenix.Button.Text" parent="Widget.Material3.Button.TextButton">
+        <item name="android:textColor">@color/slate_900</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:minWidth">48dp</item>
+        <item name="android:fontFamily">@font/nunito_semibold</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+
+    <!-- Card: white fill, 20dp radius, 1dp slate_200 border, no shadow -->
+    <style name="Widget.Athenix.Card" parent="Widget.MaterialComponents.CardView">
+        <item name="cardBackgroundColor">@color/white</item>
+        <item name="cardCornerRadius">20dp</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="strokeColor">@color/slate_200</item>
+        <item name="cardElevation">0dp</item>
+    </style>
+
+    <!-- Chip: filter chip, 8dp radius, white with thin border, selected = blue_600 with check -->
+    <style name="Widget.Athenix.Chip" parent="Widget.MaterialComponents.Chip.Filter">
+        <item name="chipBackgroundColor">@color/chip_bg_tint</item>
+        <item name="chipStrokeColor">@color/chip_stroke_tint</item>
+        <item name="chipStrokeWidth">1dp</item>
+        <item name="checkedIconTint">@color/white</item>
+        <item name="android:textColor">@color/chip_text_tint</item>
+        <item name="chipCornerRadius">8dp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:fontFamily">@font/nunito_regular</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+
+    <!-- Toolbar: navy background, white title and icons, no shadow -->
+    <style name="Widget.Athenix.Toolbar" parent="Widget.MaterialComponents.Toolbar.Primary">
+        <item name="android:background">@color/navy_blue</item>
+        <item name="titleTextColor">@color/white</item>
+        <item name="android:elevation">0dp</item>
+    </style>
+
+    <!-- Bottom Nav: slate_50 background, 1dp top outline, active indicator blue_600 -->
+    <style name="Widget.Athenix.BottomNav" parent="Widget.Material3.BottomNavigationView">
+        <item name="android:background">@color/slate_50</item>
+        <item name="itemIconTint">@color/nav_icon_tint</item>
+        <item name="itemTextColor">@color/slate_900</item>
+        <item name="itemActiveIndicatorStyle">@style/Widget.Athenix.BottomNav.ActiveIndicator</item>
+    </style>
+
+    <!-- Solid blue_600 pill behind the selected icon -->
+    <style name="Widget.Athenix.BottomNav.ActiveIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
+        <item name="android:color">@color/blue_600</item>
+    </style>
+
+    <!-- Slider: active track blue_600, inactive track slate_200, thumb slate_900 -->
+    <style name="Widget.Athenix.Slider" parent="Widget.Material3.Slider">
+        <item name="trackColor">@color/blue_600</item>
+        <item name="trackColorInactive">@color/slate_200</item>
+        <item name="thumbColor">@color/slate_900</item>
+        <item name="haloColor">@color/blue_600</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="tickVisible">false</item>
+        <item name="labelBehavior">gone</item>
+    </style>
+
+    <!-- Segmented Switch: MaterialButtonToggleGroup -->
+    <style name="Widget.Athenix.Segmented" parent="Widget.MaterialComponents.Button">
+        <item name="cornerRadius">12dp</item>
+        <item name="backgroundTint">@color/white</item>
+        <item name="strokeColor">@color/slate_200</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="android:minHeight">48dp</item>
+    </style>
+
+    <!-- Empty State Layout -->
+    <style name="Widget.Athenix.EmptyState" parent="Widget.MaterialComponents.CardView">
+        <item name="cardBackgroundColor">@color/slate_50</item>
+        <item name="cardCornerRadius">20dp</item>
+        <item name="cardElevation">0dp</item>
+    </style>
+
+    <!-- Error State -->
+    <style name="Widget.Athenix.ErrorState" parent="Widget.MaterialComponents.CardView">
+        <item name="cardBackgroundColor">@color/slate_50</item>
+        <item name="cardCornerRadius">20dp</item>
+        <item name="cardElevation">0dp</item>
+    </style>
+
+</resources>

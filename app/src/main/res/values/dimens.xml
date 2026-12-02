@@ -1,0 +1,6 @@
+<resources>
+    <!-- Bottom bar height + safe area inset for notched devices -->
+    <dimen name="bottom_bar_safe_area">16dp</dimen>
+    <dimen name="bottom_bar_height">56dp</dimen>
+    <dimen name="scroll_bottom_padding">84dp</dimen>
+</resources>

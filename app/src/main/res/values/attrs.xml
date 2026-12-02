@@ -1,0 +1,13 @@
+<resources>
+    <declare-styleable name="ScanLineView">
+        <attr name="animate" format="boolean" />
+    </declare-styleable>
+
+    <declare-styleable name="StepIndicatorView">
+        <attr name="current" format="integer" />
+    </declare-styleable>
+
+    <declare-styleable name="DocumentIllustrationView">
+        <attr name="showScanLine" format="boolean" />
+    </declare-styleable>
+</resources>

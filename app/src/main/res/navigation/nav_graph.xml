@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8"?>
+<navigation xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/nav_graph"
+    app:startDestination="@id/berandaFragment">
+
+    <fragment
+        android:id="@+id/berandaFragment"
+        android:name="com.example.athenix_apps.ui.beranda.BerandaFragment"
+        android:label="Beranda"
+        tools:layout="@layout/fragment_beranda">
+        <action
+            android:id="@+id/action_berandaFragment_to_pilihGambarFragment"
+            app:destination="@id/pilihGambarFragment"
+            app:enterAnim="@anim/fade_in"
+            app:exitAnim="@anim/fade_out"
+            app:popEnterAnim="@anim/fade_in"
+            app:popExitAnim="@anim/fade_out" />
+        <action
+            android:id="@+id/action_berandaFragment_to_riwayatFragment"
+            app:destination="@id/riwayatFragment"
+            app:enterAnim="@anim/fade_in"
+            app:exitAnim="@anim/fade_out"
+            app:popEnterAnim="@anim/fade_in"
+            app:popExitAnim="@anim/fade_out" />
+        <action
+            android:id="@+id/action_berandaFragment_to_editFragment"
+            app:destination="@id/editFragment"
+            app:enterAnim="@anim/fade_in"
+            app:exitAnim="@anim/fade_out"
+            app:popEnterAnim="@anim/fade_in"
+            app:popExitAnim="@anim/fade_out" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/scanFragment"
+        android:name="com.example.athenix_apps.ui.scan.ScanFragment"
+        android:label="Scan Dokumen"
+        tools:layout="@layout/fragment_scan">
+        <action
+            android:id="@+id/action_scanFragment_to_editFragment"
+            app:destination="@id/editFragment"
+            app:enterAnim="@anim/fade_in"
+            app:exitAnim="@anim/fade_out"
+            app:popEnterAnim="@anim/fade_in"
+            app:popExitAnim="@anim/fade_out" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/pilihGambarFragment"
+        android:name="com.example.athenix_apps.ui.pilih.PilihGambarFragment"
+        android:label="Pilih Gambar"
+        tools:layout="@layout/fragment_pilih_gambar">
+        <action
+            android:id="@+id/action_pilihGambarFragment_to_editFragment"
+            app:destination="@id/editFragment"
+            app:enterAnim="@anim/fade_in"
+            app:exitAnim="@anim/fade_out"
+            app:popEnterAnim="@anim/fade_in"
+            app:popExitAnim="@anim/fade_out" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/editFragment"
+        android:name="com.example.athenix_apps.ui.edit.EditFragment"
+        android:label="Pratinjau dan Edit"
+        tools:layout="@layout/fragment_edit">
+        <action
+            android:id="@+id/action_editFragment_to_prosesFragment"
+            app:destination="@id/prosesFragment"
+            app:enterAnim="@anim/fade_in"
+            app:exitAnim="@anim/fade_out"
+            app:popEnterAnim="@anim/fade_in"
+            app:popExitAnim="@anim/fade_out" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/prosesFragment"
+        android:name="com.example.athenix_apps.ui.proses.ProsesFragment"
+        android:label="Memproses"
+        tools:layout="@layout/fragment_proses">
+        <action
+            android:id="@+id/action_prosesFragment_to_hasilFragment"
+            app:destination="@id/hasilFragment"
+            app:popUpTo="@id/prosesFragment"
+            app:popUpToInclusive="true"
+            app:enterAnim="@anim/fade_in"
+            app:exitAnim="@anim/fade_out"
+            app:popEnterAnim="@anim/fade_in"
+            app:popExitAnim="@anim/fade_out" />
+        <action
+            android:id="@+id/action_prosesFragment_to_editFragment"
+            app:destination="@id/editFragment"
+            app:enterAnim="@anim/fade_in"
+            app:exitAnim="@anim/fade_out"
+            app:popEnterAnim="@anim/fade_in"
+            app:popExitAnim="@anim/fade_out" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/hasilFragment"
+        android:name="com.example.athenix_apps.ui.hasil.HasilFragment"
+        android:label="Hasil PDF"
+        tools:layout="@layout/fragment_hasil">
+        <action
+            android:id="@+id/action_hasilFragment_to_berandaFragment"
+            app:destination="@id/berandaFragment"
+            app:popUpTo="@id/berandaFragment"
+            app:popUpToInclusive="true"
+            app:enterAnim="@anim/fade_in"
+            app:exitAnim="@anim/fade_out"
+            app:popEnterAnim="@anim/fade_in"
+            app:popExitAnim="@anim/fade_out" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/riwayatFragment"
+        android:name="com.example.athenix_apps.ui.riwayat.RiwayatFragment"
+        android:label="Riwayat Perubahan"
+        tools:layout="@layout/fragment_riwayat">
+        <action
+            android:id="@+id/action_riwayatFragment_to_pilihGambarFragment"
+            app:destination="@id/pilihGambarFragment"
+            app:enterAnim="@anim/fade_in"
+            app:exitAnim="@anim/fade_out"
+            app:popEnterAnim="@anim/fade_in"
+            app:popExitAnim="@anim/fade_out" />
+    </fragment>
+</navigation>

@@ -1,0 +1,90 @@
+<resources>
+    <string name="app_name">Athenix</string>
+
+    <!-- Beranda -->
+    <string name="beranda_headline">Ubah foto dokumen jadi hasil scan</string>
+    <string name="beranda_button">Pilih Gambar dari Galeri</string>
+    <string name="beranda_recent_title">Riwayat Terbaru</string>
+    <string name="beranda_see_all">Lihat Semua</string>
+    <string name="beranda_empty_title">Belum ada riwayat</string>
+    <string name="beranda_empty_message">Hasil scanmu akan muncul di sini</string>
+    <string name="beranda_empty_action">Pilih Gambar Pertama</string>
+    <string name="beranda_history_content_desc">Buka riwayat</string>
+    <string name="beranda_bottom_nav">Beranda</string>
+    <string name="scan_bottom_nav">Scan</string>
+    <string name="riwayat_bottom_nav">Riwayat</string>
+
+    <!-- Pilih Gambar -->
+    <string name="pilih_title">Pilih Gambar</string>
+    <string name="pilih_step">Langkah 1 dari 3</string>
+    <string name="pilih_continue">Lanjutkan</string>
+    <string name="pilih_open_gallery">Buka galeri sistem</string>
+    <string name="pilih_permission_denied">Izinkan akses galeri agar Athenix bisa menampilkan fotomu</string>
+    <string name="pilih_allow_access">Izinkan Akses</string>
+    <string name="pilih_open_settings">Buka Pengaturan</string>
+    <string name="pilih_empty_title">Belum ada foto</string>
+    <string name="photo_content_desc">Foto</string>
+    <string name="selected">Terpilih</string>
+
+    <!-- Pratinjau dan Edit -->
+    <string name="edit_title">Pratinjau dan Edit</string>
+    <string name="edit_step">Langkah 2 dari 3</string>
+    <string name="edit_segment_original">Asli</string>
+    <string name="edit_segment_result">Hasil Scan</string>
+    <string name="edit_rotate">Putar</string>
+    <string name="edit_crop">Potong</string>
+    <string name="edit_filter_label">Filter Dokumen</string>
+    <string name="edit_filter_bw">Hitam Putih</string>
+    <string name="edit_filter_gray">Grayscale</string>
+    <string name="edit_filter_sharp">Warna Tajam</string>
+    <string name="edit_filter_original">Asli</string>
+    <string name="edit_brightness">Kecerahan</string>
+    <string name="edit_contrast">Kontras</string>
+    <string name="edit_reset">Atur ulang</string>
+    <string name="edit_create_pdf">Buat PDF</string>
+    <string name="edit_error_title">Gambar tidak bisa dibuka</string>
+    <string name="edit_error_action">Pilih Gambar Lain</string>
+    <string name="preview_content_desc">Pratinjau dokumen</string>
+
+    <!-- Memproses -->
+    <string name="proses_step">Langkah 3 dari 3</string>
+    <string name="proses_loading">Sedang mengubah gambar menjadi PDF...</string>
+    <string name="proses_wait">Tunggu sebentar, PDF sedang dibuat</string>
+    <string name="proses_error_title">PDF gagal dibuat</string>
+    <string name="proses_retry">Coba Lagi</string>
+    <string name="proses_back">Kembali ke Pratinjau</string>
+
+    <!-- Hasil PDF -->
+    <string name="hasil_step">Langkah 3 dari 3</string>
+    <string name="hasil_success">PDF berhasil dibuat</string>
+    <string name="hasil_filename_label">Nama berkas</string>
+    <string name="hasil_open">Buka PDF</string>
+    <string name="hasil_share">Bagikan</string>
+    <string name="hasil_share_chooser">Bagikan PDF</string>
+    <string name="hasil_scan_another">Scan Gambar Lain</string>
+    <string name="hasil_saved_note">Tersimpan di Download/Athenix</string>
+    <string name="hasil_no_pdf_app">Tidak ada aplikasi pembuka PDF di perangkat ini</string>
+    <string name="success">Sukses</string>
+
+    <!-- Scan -->
+    <string name="scan_title">Scan Dokumen</string>
+    <string name="scan_message">Foto dokumen langsung dari kamera untuk hasil terbaik</string>
+    <string name="scan_open_camera">Buka Kamera</string>
+    <string name="scan_from_gallery">Pilih dari Galeri</string>
+
+    <!-- Riwayat -->
+    <string name="riwayat_title">Riwayat Perubahan</string>
+    <string name="riwayat_search_hint">Cari nama berkas</string>
+    <string name="riwayat_empty_title">Belum ada riwayat</string>
+    <string name="riwayat_empty_message">Mulai scan dokumen pertamamu</string>
+    <string name="riwayat_empty_action">Pilih Gambar Pertama</string>
+    <string name="riwayat_no_results">Tidak ada hasil</string>
+    <string name="riwayat_file_not_found">Berkas PDF tidak ditemukan</string>
+    <string name="riwayat_delete_undo">Urungkan</string>
+    <string name="riwayat_deleted">Dihapus</string>
+
+    <!-- General -->
+    <string name="ok">OK</string>
+    <string name="cancel">Batal</string>
+    <string name="save">Simpan</string>
+</resources>
