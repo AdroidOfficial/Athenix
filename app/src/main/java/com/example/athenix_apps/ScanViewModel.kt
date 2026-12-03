@@ -54,6 +54,9 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
     private val _corners = MutableStateFlow<List<PointF>>(emptyList())
     val corners = _corners.asStateFlow()
 
+    private val _detectedCorners = MutableStateFlow<Array<PointF>?>(null)
+    val detectedCorners = _detectedCorners.asStateFlow()
+
     private val _rotation = MutableStateFlow<Int>(0)
     val rotation = _rotation.asStateFlow()
 
@@ -105,8 +108,9 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
         _contrast.value = 1.0f
         _showOriginal.value = false
         _corners.value = emptyList()
+        _detectedCorners.value = null
 
-        // Load preview bitmap
+        // Load preview bitmap (uncropped)
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val displayName = ImageProcessor.queryDisplayName(getApplication(), uri)
@@ -114,21 +118,40 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
 
                 val bitmap = ImageProcessor.loadBitmap(getApplication(), uri, 1280)
                 
-                // Auto-crop document detection
-                val croppedBitmap = DocumentScannerHelper.scanAndCrop(getApplication(), bitmap)
-                val finalBitmap = croppedBitmap ?: bitmap
-                _previewBitmap.value = finalBitmap
+                // Auto-crop document detection with corners
+                val result = DocumentScannerHelper.scanAndCropWithCorners(getApplication(), bitmap)
+                _previewBitmap.value = bitmap
+                
+                // Store detected corners for magnetic snapping
+                _detectedCorners.value = result.corners
 
-                // Set default corners (inset from edges)
-                val w = finalBitmap.width.toFloat()
-                val h = finalBitmap.height.toFloat()
+                // Init corners from detection if available, else inset default
+                val w = bitmap.width.toFloat()
+                val h = bitmap.height.toFloat()
                 val inset = 20f
-                _corners.value = listOf(
+                val corners = result.corners?.let { detected ->
+                    if (detected.size == 4) {
+                        // Sort: TL, TR, BR, BL
+                        val sorted = detected.toMutableList()
+                        sorted.sortWith(compareBy<PointF> { it.y }.thenBy { it.x })
+                        val top = sorted.take(2).sortedBy { it.x }
+                        val bottom = sorted.drop(2).sortedByDescending { it.x }
+                        listOf(top[0], top[1], bottom[0], bottom[1])
+                    } else {
+                        listOf(
+                            PointF(inset, inset),
+                            PointF(w - inset, inset),
+                            PointF(w - inset, h - inset),
+                            PointF(inset, h - inset)
+                        )
+                    }
+                } ?: listOf(
                     PointF(inset, inset),
                     PointF(w - inset, inset),
                     PointF(w - inset, h - inset),
                     PointF(inset, h - inset)
                 )
+                _corners.value = corners
             } catch (e: Exception) {
                 _previewBitmap.value = null
             }
@@ -218,14 +241,14 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 var workingBitmap = params.bitmap!!
 
+                // Apply perspective correction FIRST (before rotation)
+                if (!params.showOriginal && params.corners.size == 4) {
+                    workingBitmap = ImageProcessor.flattenDocument(workingBitmap, params.corners)
+                }
+
                 // Apply rotation
                 if (params.rotation != 0) {
                     workingBitmap = ImageProcessor.rotate(workingBitmap, params.rotation)
-                }
-
-                // Apply perspective correction if we have corners
-                if (!params.showOriginal && params.corners.size == 4) {
-                    workingBitmap = ImageProcessor.flattenDocument(workingBitmap, params.corners)
                 }
 
                 // Apply filter
@@ -236,7 +259,9 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
                     workingBitmap = ImageProcessor.applyFilter(workingBitmap, ScanFilter.ASLI, params.brightness, params.contrast)
                 }
 
+                val old = _processedPreview.value
                 _processedPreview.value = workingBitmap
+                old?.recycle()
             } catch (e: Exception) {
                 _processedPreview.value = params.bitmap
             }
@@ -258,20 +283,27 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
                 val contrast = _contrast.value
                 val showOriginal = _showOriginal.value
 
-                // Load full resolution bitmap (3000px max side)
-                val fullBitmap = ImageProcessor.loadBitmap(getApplication(), _selectedUri.value!!, 3000)
+                // Load full resolution bitmap (1600px max side for performance)
+                val fullBitmap = ImageProcessor.loadBitmap(getApplication(), _selectedUri.value!!, 1600)
+
+                // Scale corners from preview (1280) to full (1600) bitmap space
+                val scaleX = fullBitmap.width.toFloat() / originalBitmap.width
+                val scaleY = fullBitmap.height.toFloat() / originalBitmap.height
+                val exportCorners = corners.map { PointF(it.x * scaleX, it.y * scaleY) }
 
                 var processedBitmap = fullBitmap
 
-                // Apply same pipeline
+                // Apply perspective correction FIRST (before rotation)
+                if (!showOriginal && exportCorners.size == 4) {
+                    processedBitmap = ImageProcessor.flattenDocument(processedBitmap, exportCorners)
+                }
+
+                // Apply rotation
                 if (rotation != 0) {
                     processedBitmap = ImageProcessor.rotate(processedBitmap, rotation)
                 }
 
-                if (!showOriginal && corners.size == 4) {
-                    processedBitmap = ImageProcessor.flattenDocument(processedBitmap, corners)
-                }
-
+                // Apply filter
                 if (!showOriginal) {
                     processedBitmap = ImageProcessor.applyFilter(processedBitmap, filter, brightness, contrast)
                 } else {
@@ -300,6 +332,13 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
                     thumbnailPath = thumbnailPath
                 )
                 repository.insert(historyEntity)
+
+                // Recycle bitmaps to free memory
+                if (processedBitmap !== fullBitmap) {
+                    processedBitmap.recycle()
+                }
+                fullBitmap.recycle()
+                // pagePreview kept for ExportState.Success, not recycled here
 
                 _exportState.value = ExportState.Success(pdfUri, pdfFileName, pagePreview)
             } catch (e: Exception) {
@@ -347,6 +386,7 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
         _accessedAt.value = 0
         _previewBitmap.value = null
         _corners.value = emptyList()
+        _detectedCorners.value = null
         _rotation.value = 0
         _filter.value = ScanFilter.GRAYSCALE
         _brightness.value = 1.0f

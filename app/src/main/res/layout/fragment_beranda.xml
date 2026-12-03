@@ -77,6 +77,14 @@
                         android:layout_marginTop="20dp"
                         android:text="@string/beranda_button" />
 
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnKamera"
+                        style="@style/Widget.Athenix.Button.Secondary"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:text="@string/beranda_kamera" />
+
                 </LinearLayout>
 
             </com.google.android.material.card.MaterialCardView>

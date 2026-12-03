@@ -19,6 +19,7 @@ coroutines = "1.7.3"
 coroutinesCore = "1.7.3"
 kotlin = "1.9.20"
 glide = "4.16.0"
+opencv = "4.9.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -42,6 +43,7 @@ coil = { group = "io.coil-kt", name = "coil", version.ref = "coil" }
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "coroutinesCore" }
 glide = { group = "com.github.bumptech.glide", name = "glide", version.ref = "glide" }
+opencv = { group = "org.opencv", name = "opencv", version.ref = "opencv" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

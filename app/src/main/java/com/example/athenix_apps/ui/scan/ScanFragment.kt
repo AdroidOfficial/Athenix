@@ -1,6 +1,7 @@
 package com.example.athenix_apps.ui.scan
 
 import android.Manifest
+import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -8,11 +9,11 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
+import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.FileProvider
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
@@ -35,15 +36,9 @@ class ScanFragment : Fragment() {
     private var photoFile: File? = null
     private var photoUri: Uri? = null
 
-    // Camera intent - using TakePicture contract with a file URI from FileProvider
-    private val takePicture = registerForActivityResult(ActivityResultContracts.TakePicture()) { success ->
-        if (success && photoUri != null) {
-            // Load bitmap, auto-crop, then navigate to edit
-            processCapturedImage(photoUri!!)
-        } else {
-            // User cancelled camera or failed, go back to beranda
-            findNavController().navigateUp()
-        }
+    companion object {
+        private const val TAG = "ScanFragment"
+        private const val REQUEST_CAMERA = 1001
     }
 
     override fun onCreateView(
@@ -57,27 +52,19 @@ class ScanFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        
+
         // Hide step indicator since we go straight to camera
         binding.stepIndicator.visibility = View.GONE
-        
+
         // Launch camera immediately
         openCamera()
     }
 
     private fun openCamera() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (requireContext().checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
-                launchCameraIntent()
-            } else {
-                requestPermissions(arrayOf(Manifest.permission.CAMERA), 100)
-            }
+        if (requireContext().checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            launchCameraIntent()
         } else {
-            if (requireContext().checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
-                launchCameraIntent()
-            } else {
-                requestPermissions(arrayOf(Manifest.permission.CAMERA), 100)
-            }
+            requestPermissions(arrayOf(Manifest.permission.CAMERA), 100)
         }
     }
 
@@ -91,65 +78,68 @@ class ScanFragment : Fragment() {
                 photoFile!!
             )
 
+            // Build explicit camera intent with FULL URI permissions
             val intent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
                 putExtra(MediaStore.EXTRA_OUTPUT, photoUri)
-                addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
 
-            if (intent.resolveActivity(requireActivity().packageManager) != null) {
-                takePicture.launch(photoUri!!)
+            // Grant URI permission to all camera apps explicitly (MIUI workaround)
+            val cameraApps = requireActivity().packageManager.queryIntentActivities(intent, 0)
+            for (resolveInfo in cameraApps) {
+                val packageName = resolveInfo.activityInfo.packageName
+                requireActivity().grantUriPermission(
+                    packageName,
+                    photoUri,
+                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+                Log.d(TAG, "Granted URI permission to $packageName")
+            }
+
+            if (cameraApps.isNotEmpty()) {
+                Log.d(TAG, "Launching camera with URI: $photoUri")
+                // Use classic startActivityForResult - more reliable on MIUI
+                startActivityForResult(intent, REQUEST_CAMERA)
             } else {
+                Log.e(TAG, "No camera app found")
+                Toast.makeText(requireContext(), "Tidak ada aplikasi kamera", Toast.LENGTH_SHORT).show()
                 findNavController().navigateUp()
             }
         } catch (e: Exception) {
+            Log.e(TAG, "Camera launch failed", e)
             e.printStackTrace()
+            Toast.makeText(requireContext(), "Gagal membuka kamera: ${e.message}", Toast.LENGTH_SHORT).show()
             findNavController().navigateUp()
         }
     }
 
-    private fun processCapturedImage(uri: Uri) {
-        lifecycleScope.launch {
-            try {
-                // Show loading
-                showLoading(true)
-                
-                // Load full bitmap
-                val bitmap = ImageProcessor.loadBitmap(requireContext(), uri, 3000)
-                
-                // Auto-crop with ML Kit Document Scanner
-                val croppedBitmap = DocumentScannerHelper.scanAndCrop(requireContext(), bitmap)
-                
-                showLoading(false)
-                
-                val finalBitmap = croppedBitmap ?: bitmap
-                
-                // Save cropped bitmap to ViewModel via temporary file
-                val tempFile = File(requireContext().cacheDir, "scan_cropped_${System.currentTimeMillis()}.jpg")
-                tempFile.outputStream().use { out ->
-                    finalBitmap.compress(Bitmap.CompressFormat.JPEG, 95, out)
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        Log.d(TAG, "onActivityResult: requestCode=$requestCode, resultCode=$resultCode")
+
+        if (requestCode == REQUEST_CAMERA) {
+            if (resultCode == Activity.RESULT_OK) {
+                // Verify the photo file actually exists and has content
+                val file = photoFile
+                if (file != null && file.exists() && file.length() > 0) {
+                    Log.d(TAG, "Photo captured: ${file.length()} bytes")
+                    photoUri?.let {
+                        viewModel.onImageChosen(it)
+                        viewModel.onContinueFromPicker()
+                        findNavController().navigate(R.id.action_scanFragment_to_editFragment)
+                    }
+                } else {
+                    Log.e(TAG, "Photo file missing or empty: ${file?.absolutePath}")
+                    Toast.makeText(requireContext(), "Foto gagal disimpan", Toast.LENGTH_SHORT).show()
+                    findNavController().navigateUp()
                 }
-                
-                val finalUri = androidx.core.content.FileProvider.getUriForFile(
-                    requireContext(),
-                    "${requireContext().packageName}.fileprovider",
-                    tempFile
-                )
-                
-                viewModel.onImageChosen(finalUri)
-                viewModel.onContinueFromPicker()
-                findNavController().navigate(R.id.action_scanFragment_to_editFragment)
-                
-            } catch (e: Exception) {
-                showLoading(false)
-                e.printStackTrace()
-                Toast.makeText(requireContext(), "Gagal memproses gambar: ${e.message}", Toast.LENGTH_SHORT).show()
+            } else {
+                Log.d(TAG, "Camera cancelled by user")
                 findNavController().navigateUp()
             }
         }
-    }
-
-    private fun showLoading(show: Boolean) {
-        // Could show a progress indicator here if needed
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -159,6 +149,7 @@ class ScanFragment : Fragment() {
                 launchCameraIntent()
             } else {
                 // Permission denied, go back
+                Toast.makeText(requireContext(), "Izin kamera ditolak", Toast.LENGTH_SHORT).show()
                 findNavController().navigateUp()
             }
         }

@@ -46,42 +46,9 @@ class BerandaFragment : Fragment() {
     }
 
     private fun processSelectedImage(uri: android.net.Uri) {
-        lifecycleScope.launch {
-            try {
-                // Show loading state
-                binding.btnPilihGambar.isEnabled = false
-                
-                // Load full bitmap
-                val bitmap = ImageProcessor.loadBitmap(requireContext(), uri, 3000)
-                
-                // Auto-crop with ML Kit Document Scanner
-                val croppedBitmap = DocumentScannerHelper.scanAndCrop(requireContext(), bitmap)
-                
-                val finalBitmap = croppedBitmap ?: bitmap
-                
-                // Save cropped bitmap to temp file
-                val tempFile = File(requireContext().cacheDir, "scan_cropped_${System.currentTimeMillis()}.jpg")
-                tempFile.outputStream().use { out ->
-                    finalBitmap.compress(Bitmap.CompressFormat.JPEG, 95, out)
-                }
-                
-                val finalUri = androidx.core.content.FileProvider.getUriForFile(
-                    requireContext(),
-                    "${requireContext().packageName}.fileprovider",
-                    tempFile
-                )
-                
-                viewModel.onImageChosen(finalUri)
-                viewModel.onContinueFromPicker()
-                findNavController().navigate(R.id.action_berandaFragment_to_editFragment)
-                
-            } catch (e: Exception) {
-                e.printStackTrace()
-                Toast.makeText(requireContext(), "Gagal memproses gambar: ${e.message}", Toast.LENGTH_SHORT).show()
-            } finally {
-                binding.btnPilihGambar.isEnabled = true
-            }
-        }
+        viewModel.onImageChosen(uri)
+        viewModel.onContinueFromPicker()
+        findNavController().navigate(R.id.action_berandaFragment_to_scanFragment)
     }
 
     override fun onCreateView(
@@ -101,10 +68,15 @@ class BerandaFragment : Fragment() {
             requireActivity().finish()
         }
 
-        // Hero card button - langsung buka galeri
+        // Hero card button - buka galeri
         binding.btnPilihGambar.setOnClickListener {
             val intent = Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
             pickFromGallery.launch(intent)
+        }
+
+        // Camera button - buka kamera via ScanFragment
+        binding.btnKamera.setOnClickListener {
+            findNavController().navigate(R.id.action_berandaFragment_to_scanFragment)
         }
 
         // Lihat Semua -> Riwayat

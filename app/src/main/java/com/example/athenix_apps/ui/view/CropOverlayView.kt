@@ -1,16 +1,22 @@
 package com.example.athenix_apps.ui.view
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PointF
 import android.graphics.Rect
+import android.graphics.RectF
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
 import androidx.core.content.ContextCompat
 import com.example.athenix_apps.R
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sqrt
 
 class CropOverlayView @JvmOverloads constructor(
     context: Context,
@@ -30,9 +36,36 @@ class CropOverlayView @JvmOverloads constructor(
         color = ContextCompat.getColor(context, R.color.fresh_teal)
     }
 
+    private val handlePaintSnapped = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = ContextCompat.getColor(context, R.color.blue_600)
+    }
+
     private val handleStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 2f
+        color = ContextCompat.getColor(context, R.color.ink)
+    }
+
+    private val snapIndicatorPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 3f
+        color = ContextCompat.getColor(context, R.color.blue_600)
+    }
+
+    // Magnifying glass
+    private val loupePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        isAntiAlias = true
+    }
+    private val loupeBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 2f
+        color = ContextCompat.getColor(context, R.color.blue_600)
+    }
+    private val loupeCrosshairPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 1f
         color = ContextCompat.getColor(context, R.color.ink)
     }
 
@@ -41,8 +74,20 @@ class CropOverlayView @JvmOverloads constructor(
     private var bitmapWidth = 0
     private var bitmapHeight = 0
     private var selectedCorner = -1
-    private val handleRadius = 14f // 28dp diameter
-    private val touchSlop = 24f // 48dp touch area
+    private val handleRadius = 14f
+    private val touchSlop = 24f
+    private val snapThreshold = 60f
+
+    // Detected document corners for magnetic snapping
+    private var detectedCorners: Array<PointF>? = null
+
+    // Magnifying glass state
+    private var showLoupe = false
+    private var loupeCenterX = 0f
+    private var loupeCenterY = 0f
+    private val loupeRadius = 70f
+    private val loupeZoom = 2.5f
+    private var sourceBitmap: Bitmap? = null
 
     var onCornersChanged: ((List<PointF>) -> Unit)? = null
 
@@ -59,6 +104,16 @@ class CropOverlayView @JvmOverloads constructor(
         invalidate()
     }
 
+    /** Set detected document corners for magnetic snapping */
+    fun setDetectedCorners(detectedCorners: Array<PointF>?) {
+        this.detectedCorners = detectedCorners
+    }
+
+    /** Set source bitmap for magnifying glass */
+    fun setSourceBitmap(bitmap: Bitmap?) {
+        this.sourceBitmap = bitmap
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         if (corners.size != 4) return
@@ -73,9 +128,24 @@ class CropOverlayView @JvmOverloads constructor(
         canvas.drawPath(path, dashedPaint)
 
         // Draw handles
-        for (corner in corners) {
-            canvas.drawCircle(corner.x, corner.y, handleRadius, handlePaint)
+        for (i in corners.indices) {
+            val corner = corners[i]
+            val isSnapped = isCornerSnapped(i)
+            
+            // Draw snap indicator ring when snapped
+            if (isSnapped) {
+                canvas.drawCircle(corner.x, corner.y, handleRadius + 8, snapIndicatorPaint)
+            }
+            
+            // Draw handle
+            val paint = if (isSnapped) handlePaintSnapped else handlePaint
+            canvas.drawCircle(corner.x, corner.y, handleRadius, paint)
             canvas.drawCircle(corner.x, corner.y, handleRadius, handleStrokePaint)
+        }
+
+        // Draw magnifying glass (loupe)
+        if (showLoupe && sourceBitmap != null) {
+            drawLoupe(canvas)
         }
     }
 
@@ -85,17 +155,43 @@ class CropOverlayView @JvmOverloads constructor(
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 selectedCorner = findTouchedCorner(event.x, event.y)
-                return selectedCorner != -1
+                if (selectedCorner != -1) {
+                    // Show magnifying glass when dragging
+                    showLoupe = true
+                    loupeCenterX = event.x
+                    loupeCenterY = event.y - loupeRadius - 40 // Position above finger
+                    invalidate()
+                    return true
+                }
+                return false
             }
             MotionEvent.ACTION_MOVE -> {
                 if (selectedCorner != -1) {
                     val newX = event.x.coerceIn(imageRect.left.toFloat(), imageRect.right.toFloat())
                     val newY = event.y.coerceIn(imageRect.top.toFloat(), imageRect.bottom.toFloat())
 
-                    val updatedCorners = corners.toMutableList()
-                    updatedCorners[selectedCorner] = PointF(newX, newY)
+                    // Update loupe position
+                    loupeCenterX = event.x
+                    loupeCenterY = event.y - loupeRadius - 40
 
-                    // Constrain corners to maintain convex quadrilateral
+                    // Check for magnetic snapping to detected corners
+                    val snapped = trySnapToDetectedCorner(selectedCorner, newX, newY)
+                    
+                    val finalPoint = if (snapped) {
+                        val detectedIndex = findNearestDetectedCorner(newX, newY)
+                        if (detectedIndex != -1) {
+                            val detected = detectedCorners!![detectedIndex]
+                            PointF(detected.x, detected.y)
+                        } else {
+                            PointF(newX, newY)
+                        }
+                    } else {
+                        PointF(newX, newY)
+                    }
+
+                    val updatedCorners = corners.toMutableList()
+                    updatedCorners[selectedCorner] = finalPoint
+
                     constrainCorners(updatedCorners)
 
                     corners = updatedCorners
@@ -106,6 +202,8 @@ class CropOverlayView @JvmOverloads constructor(
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 selectedCorner = -1
+                showLoupe = false
+                invalidate()
             }
         }
         return true
@@ -122,16 +220,62 @@ class CropOverlayView @JvmOverloads constructor(
         return -1
     }
 
+    private fun isCornerSnapped(cornerIndex: Int): Boolean {
+        detectedCorners?.let { detected ->
+            val corner = corners[cornerIndex]
+            for (detectedCorner in detected) {
+                val dx = corner.x - detectedCorner.x
+                val dy = corner.y - detectedCorner.y
+                val distance = sqrt((dx * dx + dy * dy).toDouble()).toFloat()
+                if (distance <= snapThreshold) {
+                    return true
+                }
+            }
+        }
+        return false
+    }
+
+    private fun trySnapToDetectedCorner(cornerIndex: Int, x: Float, y: Float): Boolean {
+        detectedCorners?.let { detected ->
+            for (i in detected.indices) {
+                val dx = x - detected[i].x
+                val dy = y - detected[i].y
+                val distance = sqrt((dx * dx + dy * dy).toDouble()).toFloat()
+                
+                if (distance <= snapThreshold) {
+                    return true
+                }
+            }
+        }
+        return false
+    }
+
+    private fun findNearestDetectedCorner(x: Float, y: Float): Int {
+        detectedCorners?.let { detected ->
+            var nearestIndex = -1
+            var minDistance = Float.MAX_VALUE
+            
+            for (i in detected.indices) {
+                val dx = x - detected[i].x
+                val dy = y - detected[i].y
+                val distance = sqrt((dx * dx + dy * dy).toDouble()).toFloat()
+                
+                if (distance <= snapThreshold && distance < minDistance) {
+                    minDistance = distance
+                    nearestIndex = i
+                }
+            }
+            return nearestIndex
+        }
+        return -1
+    }
+
     private fun constrainCorners(corners: MutableList<PointF>) {
-        // Ensure corners don't go outside image bounds
         for (corner in corners) {
             corner.x = corner.x.coerceIn(imageRect.left.toFloat(), imageRect.right.toFloat())
             corner.y = corner.y.coerceIn(imageRect.top.toFloat(), imageRect.bottom.toFloat())
         }
 
-        // Basic convexity check - ensure corners form a reasonable quadrilateral
-        // Order: 0=top-left, 1=top-right, 2=bottom-right, 3=bottom-left
-        // Just ensure no crossing edges by clamping positions
         corners[0].x = corners[0].x.coerceAtMost(corners[1].x - 20)
         corners[0].y = corners[0].y.coerceAtMost(corners[3].y - 20)
 
@@ -143,5 +287,60 @@ class CropOverlayView @JvmOverloads constructor(
 
         corners[3].x = corners[3].x.coerceAtMost(corners[2].x - 20)
         corners[3].y = corners[3].y.coerceAtLeast(corners[0].y + 20)
+    }
+
+    /** Draw magnifying glass (loupe) */
+    private fun drawLoupe(canvas: Canvas) {
+        val bitmap = sourceBitmap!!
+        val bitmapRect = Rect(0, 0, bitmap.width, bitmap.height)
+        
+        // Calculate source rect in bitmap coordinates
+        val scaleX = bitmap.width.toFloat() / imageRect.width()
+        val scaleY = bitmap.height.toFloat() / imageRect.height()
+        
+        val srcLeft = (loupeCenterX - imageRect.left) * scaleX - loupeRadius / loupeZoom * scaleX
+        val srcTop = (loupeCenterY - imageRect.top) * scaleY - loupeRadius / loupeZoom * scaleY
+        val srcRight = srcLeft + loupeRadius * 2 / loupeZoom * scaleX
+        val srcBottom = srcTop + loupeRadius * 2 / loupeZoom * scaleY
+        
+        val srcRect = Rect(
+            max(0, srcLeft.toInt()),
+            max(0, srcTop.toInt()),
+            min(bitmap.width, srcRight.toInt()),
+            min(bitmap.height, srcBottom.toInt())
+        )
+        
+        val dstRect = RectF(
+            loupeCenterX - loupeRadius,
+            loupeCenterY - loupeRadius,
+            loupeCenterX + loupeRadius,
+            loupeCenterY + loupeRadius
+        )
+        
+        // Save canvas state
+        canvas.save()
+        
+        // Clip to circle
+        canvas.clipPath(Path().apply { addCircle(loupeCenterX, loupeCenterY, loupeRadius, Path.Direction.CW) })
+        
+        // Draw zoomed bitmap
+        canvas.drawBitmap(bitmap, srcRect, dstRect as RectF, loupePaint)
+        
+        // Draw loupe border
+        canvas.drawCircle(loupeCenterX, loupeCenterY, loupeRadius, loupeBorderPaint)
+        
+        // Draw crosshair
+        canvas.drawLine(
+            loupeCenterX - loupeRadius * 0.3f, loupeCenterY,
+            loupeCenterX + loupeRadius * 0.3f, loupeCenterY,
+            loupeCrosshairPaint
+        )
+        canvas.drawLine(
+            loupeCenterX, loupeCenterY - loupeRadius * 0.3f,
+            loupeCenterX, loupeCenterY + loupeRadius * 0.3f,
+            loupeCrosshairPaint
+        )
+        
+        canvas.restore()
     }
 }

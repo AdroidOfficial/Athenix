@@ -4,6 +4,7 @@
     <!-- Beranda -->
     <string name="beranda_headline">Ubah foto dokumen jadi hasil scan</string>
     <string name="beranda_button">Pilih Gambar dari Galeri</string>
+    <string name="beranda_kamera">Buka Kamera</string>
     <string name="beranda_recent_title">Riwayat Terbaru</string>
     <string name="beranda_see_all">Lihat Semua</string>
     <string name="beranda_empty_title">Belum ada riwayat</string>
@@ -42,7 +43,6 @@
     <string name="edit_filter_blackboard">Papan Hitam</string>
     <string name="edit_filter_blackboard_reverse">Papan Hitam Terbalik</string>
     <string name="edit_filter_economy">Ekonomi</string>
-    <string name="edit_filter_original">Asli</string>
     <string name="edit_brightness">Kecerahan</string>
     <string name="edit_contrast">Kontras</string>
     <string name="edit_reset">Atur ulang</string>
