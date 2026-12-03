@@ -53,11 +53,18 @@ class ScanFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        // Hide step indicator since we go straight to camera
+        // Hide step indicator
         binding.stepIndicator.visibility = View.GONE
 
-        // Launch camera immediately
-        openCamera()
+        // Check if image already selected from gallery (via ViewModel)
+        if (viewModel.selectedUri.value != null) {
+            // Image already chosen from gallery, go directly to EditFragment
+            viewModel.onContinueFromPicker()
+            findNavController().navigate(R.id.action_scanFragment_to_editFragment)
+        } else {
+            // No image yet, launch camera
+            openCamera()
+        }
     }
 
     private fun openCamera() {

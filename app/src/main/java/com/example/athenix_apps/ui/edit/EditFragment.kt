@@ -1,5 +1,6 @@
 package com.example.athenix_apps.ui.edit
 
+import android.graphics.Bitmap
 import android.graphics.Matrix
 import android.graphics.Rect
 import android.os.Bundle
@@ -16,10 +17,12 @@ import com.example.athenix_apps.R
 import com.example.athenix_apps.ScanViewModel
 import com.example.athenix_apps.databinding.FragmentEditBinding
 import com.example.athenix_apps.scan.ScanFilter
+import com.example.athenix_apps.ui.edit.FilterAdapter
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlin.comparisons.compareBy
+import java.util.concurrent.atomic.AtomicReference
 
 // Extension to get image rect from ImageView's matrix (wait for layout if needed)
 private fun ImageView.getImageMatrixRect(bw: Int, bh: Int): Rect {
@@ -209,41 +212,58 @@ class EditFragment : Fragment() {
             }
         }
 
-        // Filter chips (no chipOriginal - "Asli" is a view mode toggle, not a filter)
-        val filterChips = listOf(
-            binding.chipBw to ScanFilter.HITAM_PUTIH,
-            binding.chipGray to ScanFilter.GRAYSCALE,
-            binding.chipSharp to ScanFilter.WARNA_TAJAM,
-            binding.chipMagic to ScanFilter.MAGIC_COLOR,
-            binding.chipMagicWeak to ScanFilter.MAGIC_WEAK,
-            binding.chipBlackboard to ScanFilter.BLACKBOARD,
-            binding.chipBlackboardReverse to ScanFilter.BLACKBOARD_REVERSE,
-            binding.chipEconomy to ScanFilter.ECONOMY
-        )
+        // Filter RecyclerView (CamScanner style with preview thumbnails)
+        // Use AtomicReference to hold adapter reference across closures
+        val filterAdapterRef = AtomicReference<FilterAdapter?>(null)
+        
+        lifecycleScope.launch {
+            viewModel.previewBitmap.collect { bitmap ->
+                if (bitmap != null && filterAdapterRef.get() == null) {
+                    // First time bitmap is available - create adapter
+                    val adapter = FilterAdapter(lifecycleScope, bitmap) { filter ->
+                        if (!viewModel.showOriginal.value) {
+                            android.widget.Toast.makeText(requireContext(), "Filter: $filter", android.widget.Toast.LENGTH_SHORT).show()
+                            viewModel.setFilter(filter)
+                        }
+                    }
+                    binding.rvFilters.adapter = adapter
+                    adapter.updateSelectedFilter(viewModel.filter.value)
+                    filterAdapterRef.set(adapter)
+                }
+            }
+        }
 
-        // Enable/disable filter chips based on view mode (only active in "Hasil Scan")
+        // Enable/disable filter RecyclerView based on view mode
         lifecycleScope.launch {
             viewModel.showOriginal.collect { showOrig ->
                 val enabled = !showOrig
-                filterChips.forEach { (chip, _) ->
-                    chip.isEnabled = enabled
-                    chip.alpha = if (enabled) 1.0f else 0.5f
-                }
-                binding.chipGroupFilters.isEnabled = enabled
+                binding.rvFilters.isEnabled = enabled
+                binding.rvFilters.alpha = if (enabled) 1.0f else 0.5f
             }
         }
 
+        // Update selected filter in adapter when ViewModel filter changes
         lifecycleScope.launch {
             viewModel.filter.collect { currentFilter ->
-                filterChips.forEach { (chip, filter) ->
-                    chip.isChecked = (filter == currentFilter)
-                }
+                filterAdapterRef.get()?.updateSelectedFilter(currentFilter)
             }
         }
 
-        filterChips.forEach { (chip, filter) ->
-            chip.setOnClickListener {
-                if (chip.isEnabled) viewModel.setFilter(filter)
+        // Regenerate thumbnails when preview bitmap changes (e.g., after crop/rotate)
+        lifecycleScope.launch {
+            viewModel.previewBitmap.collect { bitmap ->
+                if (bitmap != null) {
+                    val currentAdapter = filterAdapterRef.get()
+                    if (currentAdapter != null) {
+                        // Recreate adapter with new source bitmap
+                        val newAdapter = FilterAdapter(lifecycleScope, bitmap) { filter ->
+                            if (!viewModel.showOriginal.value) viewModel.setFilter(filter)
+                        }
+                        newAdapter.updateSelectedFilter(viewModel.filter.value)
+                        binding.rvFilters.adapter = newAdapter
+                        filterAdapterRef.set(newAdapter)
+                    }
+                }
             }
         }
 

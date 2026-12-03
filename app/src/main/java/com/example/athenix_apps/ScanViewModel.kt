@@ -172,6 +172,11 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setFilter(newFilter: ScanFilter) {
         _filter.value = newFilter
+        debouncePreview()
+    }
+
+    fun debugFilter() {
+        // Debug method to trace filter changes
     }
 
     fun setBrightness(value: Float) {
@@ -251,12 +256,12 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
                     workingBitmap = ImageProcessor.rotate(workingBitmap, params.rotation)
                 }
 
-                // Apply filter
+                // Apply filter with fastMode for live preview (full quality on export)
                 if (!params.showOriginal) {
-                    workingBitmap = ImageProcessor.applyFilter(workingBitmap, params.filter, params.brightness, params.contrast)
+                    workingBitmap = ImageProcessor.applyFilter(workingBitmap, params.filter, params.brightness, params.contrast, fastMode = true)
                 } else {
                     // For original view, just apply brightness/contrast
-                    workingBitmap = ImageProcessor.applyFilter(workingBitmap, ScanFilter.ASLI, params.brightness, params.contrast)
+                    workingBitmap = ImageProcessor.applyFilter(workingBitmap, ScanFilter.ASLI, params.brightness, params.contrast, fastMode = true)
                 }
 
                 val old = _processedPreview.value
@@ -303,11 +308,11 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
                     processedBitmap = ImageProcessor.rotate(processedBitmap, rotation)
                 }
 
-                // Apply filter
+                // Apply filter (full quality for export - fastMode = false)
                 if (!showOriginal) {
-                    processedBitmap = ImageProcessor.applyFilter(processedBitmap, filter, brightness, contrast)
+                    processedBitmap = ImageProcessor.applyFilter(processedBitmap, filter, brightness, contrast, fastMode = false)
                 } else {
-                    processedBitmap = ImageProcessor.applyFilter(processedBitmap, ScanFilter.ASLI, brightness, contrast)
+                    processedBitmap = ImageProcessor.applyFilter(processedBitmap, ScanFilter.ASLI, brightness, contrast, fastMode = false)
                 }
 
                 // Generate PDF file name

@@ -28,12 +28,18 @@ import kotlin.math.min
 import kotlin.math.exp
 import kotlin.math.sqrt
 import kotlin.math.roundToInt
+import kotlin.math.pow
 
 object ImageProcessor {
 
     private const val MAX_PREVIEW_SIDE = 1280
     private const val MAX_FULL_SIDE = 1600
+    private const val FAST_PREVIEW_SIDE = 640  // Fast filter preview
     private const val BLUR_RADIUS = 15f
+
+    // Simple LRU cache for filter results (key: bitmap hash + filter + brightness + contrast)
+    private val filterCache = mutableMapOf<Long, Bitmap>()
+    private const val MAX_CACHE_SIZE = 20
 
     suspend fun loadBitmap(context: Context, uri: Uri, maxSide: Int = MAX_PREVIEW_SIDE): Bitmap = withContext(Dispatchers.IO) {
         val inputStream: InputStream = context.contentResolver.openInputStream(uri)
@@ -178,12 +184,61 @@ object ImageProcessor {
         return cm
     }
 
+    // Fast mode for preview/thumbnails (downsampled processing)
     suspend fun applyFilter(
         src: Bitmap,
         filter: ScanFilter,
         brightness: Float,
-        contrast: Float
+        contrast: Float,
+        fastMode: Boolean = false
     ): Bitmap = withContext(Dispatchers.Default) {
+        
+        // Generate cache key
+        val cacheKey = generateCacheKey(src, filter, brightness, contrast, fastMode)
+        
+        // Check cache
+        val cachedResult = synchronized(filterCache) {
+            filterCache[cacheKey]?.takeIf { !it.isRecycled }
+        }
+        if (cachedResult != null) {
+            cachedResult
+        } else {
+            val workingBitmap: Bitmap
+            if (fastMode && (src.width > FAST_PREVIEW_SIDE || src.height > FAST_PREVIEW_SIDE)) {
+                // Downsample for fast processing
+                val smallBitmap = makeThumbnailSync(src, FAST_PREVIEW_SIDE)
+                val processed = applyFilterInternal(smallBitmap, filter, brightness, contrast, fastMode = true)
+                // Upscale back to original size for display
+                workingBitmap = scaleBitmap(processed, max(src.width, src.height))
+                processed.recycle()
+                smallBitmap.recycle()
+            } else {
+                workingBitmap = applyFilterInternal(src, filter, brightness, contrast, fastMode = fastMode)
+            }
+
+            // Cache result
+            synchronized(filterCache) {
+                if (filterCache.size >= MAX_CACHE_SIZE) {
+                    val oldestKey = filterCache.keys.firstOrNull()
+                    oldestKey?.let { key ->
+                        filterCache[key]?.recycle()
+                        filterCache.remove(key)
+                    }
+                }
+                filterCache[cacheKey] = workingBitmap.copy(Bitmap.Config.ARGB_8888, false)
+            }
+
+            workingBitmap
+        }
+    }
+
+    private fun applyFilterInternal(
+        src: Bitmap,
+        filter: ScanFilter,
+        brightness: Float,
+        contrast: Float,
+        fastMode: Boolean = false
+    ): Bitmap {
         var workingBitmap = src.copy(Bitmap.Config.ARGB_8888, true)
         val canvas = Canvas(workingBitmap)
         val paint = Paint()
@@ -195,60 +250,32 @@ object ImageProcessor {
                 canvas.drawBitmap(workingBitmap, 0f, 0f, paint)
             }
             ScanFilter.GRAYSCALE -> {
-                workingBitmap = applyGrayscaleOptimized(workingBitmap, brightness, contrast)
+                if (fastMode) workingBitmap = applyGrayscaleFast(workingBitmap, brightness, contrast)
+                else workingBitmap = applyGrayscaleEnhanced(workingBitmap, brightness, contrast)
             }
             ScanFilter.WARNA_TAJAM -> {
-                val cm = ColorMatrix().apply {
-                    setSaturation(1.15f)
-                    setScale(1.25f, 1.25f, 1.25f, 1f)
-                }
-                val temp = ColorMatrix()
-                temp.setScale(1.02f, 1.0f, 0.98f, 1f)
-                cm.postConcat(temp)
-
-                paint.colorFilter = ColorMatrixColorFilter(cm)
-                canvas.drawBitmap(workingBitmap, 0f, 0f, paint)
-
-                val cm2 = createColorMatrix(1f, contrast, brightness)
-                paint.colorFilter = ColorMatrixColorFilter(cm2)
-                canvas.drawBitmap(workingBitmap, 0f, 0f, paint)
+                if (fastMode) workingBitmap = applyColorFast(workingBitmap, brightness, contrast, 1.25f, 1.15f)
+                else workingBitmap = applyColorEnhanced(workingBitmap, brightness, contrast, 1.25f, 1.15f)
             }
             ScanFilter.HITAM_PUTIH -> {
-                workingBitmap = applyBlackWhiteOptimized(workingBitmap, brightness, contrast)
+                if (fastMode) workingBitmap = applyBlackWhiteFast(workingBitmap, brightness, contrast)
+                else workingBitmap = applyBlackWhiteEnhanced(workingBitmap, brightness, contrast)
             }
             ScanFilter.MAGIC_COLOR -> {
-                val cm = ColorMatrix().apply {
-                    setSaturation(1.3f)
-                    setScale(1.15f, 1.15f, 1.15f, 1f)
-                }
-                val wb = ColorMatrix()
-                wb.setScale(1.0f, 1.0f, 1.0f, 1f)
-                cm.postConcat(wb)
-
-                paint.colorFilter = ColorMatrixColorFilter(cm)
-                canvas.drawBitmap(workingBitmap, 0f, 0f, paint)
-
-                val cm2 = createColorMatrix(1f, contrast, brightness)
-                paint.colorFilter = ColorMatrixColorFilter(cm2)
-                canvas.drawBitmap(workingBitmap, 0f, 0f, paint)
+                if (fastMode) workingBitmap = applyColorFast(workingBitmap, brightness, contrast, 1.3f, 1.2f)
+                else workingBitmap = applyColorEnhanced(workingBitmap, brightness, contrast, 1.3f, 1.2f)
             }
             ScanFilter.MAGIC_WEAK -> {
-                val cm = ColorMatrix().apply {
-                    setSaturation(1.15f)
-                    setScale(1.08f, 1.08f, 1.08f, 1f)
-                }
-                paint.colorFilter = ColorMatrixColorFilter(cm)
-                canvas.drawBitmap(workingBitmap, 0f, 0f, paint)
-
-                val cm2 = createColorMatrix(1f, contrast, brightness)
-                paint.colorFilter = ColorMatrixColorFilter(cm2)
-                canvas.drawBitmap(workingBitmap, 0f, 0f, paint)
+                if (fastMode) workingBitmap = applyColorFast(workingBitmap, brightness, contrast, 1.15f, 1.08f)
+                else workingBitmap = applyColorEnhanced(workingBitmap, brightness, contrast, 1.15f, 1.08f)
             }
             ScanFilter.BLACKBOARD -> {
-                workingBitmap = applyBlackboardOptimized(workingBitmap, brightness, contrast)
+                if (fastMode) workingBitmap = applyBlackboardFast(workingBitmap, brightness, contrast)
+                else workingBitmap = applyBlackboardEnhanced(workingBitmap, brightness, contrast)
             }
             ScanFilter.BLACKBOARD_REVERSE -> {
-                workingBitmap = applyBlackboardReverseOptimized(workingBitmap, brightness, contrast)
+                if (fastMode) workingBitmap = applyBlackboardReverseFast(workingBitmap, brightness, contrast)
+                else workingBitmap = applyBlackboardReverseEnhanced(workingBitmap, brightness, contrast)
             }
             ScanFilter.ECONOMY -> {
                 val cm = createColorMatrix(0.9f, contrast, brightness)
@@ -257,7 +284,28 @@ object ImageProcessor {
             }
         }
 
-        workingBitmap
+        return workingBitmap
+    }
+
+    private fun generateCacheKey(src: Bitmap, filter: ScanFilter, brightness: Float, contrast: Float, fastMode: Boolean): Long {
+        var hash = src.width * 31L + src.height
+        hash = hash * 31 + filter.ordinal
+        hash = hash * 31 + (brightness * 100).toInt()
+        hash = hash * 31 + (contrast * 100).toInt()
+        hash = hash * 31 + if (fastMode) 1 else 0
+        // Add pixel sample for content awareness
+        val sampleIdx = (src.width * src.height / 2).coerceIn(0, src.width * src.height - 1)
+        val pixels = IntArray(1)
+        src.getPixels(pixels, 0, 1, sampleIdx % src.width, sampleIdx / src.width, 1, 1)
+        hash = hash * 31 + pixels[0]
+        return hash
+    }
+
+    // Synchronous thumbnail for fast mode internal use
+    private fun makeThumbnailSync(src: Bitmap, size: Int): Bitmap {
+        val scale = size.toFloat() / max(src.width.toFloat(), src.height.toFloat())
+        val matrix = Matrix().apply { postScale(scale, scale) }
+        return Bitmap.createBitmap(src, 0, 0, src.width, src.height, matrix, true) ?: src
     }
 
     // ===== Optimized implementations using RenderScript =====
@@ -390,6 +438,593 @@ object ImageProcessor {
         val bwBitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         bwBitmap.setPixels(cleaned, 0, w, 0, 0, w, h)
         return bwBitmap
+    }
+
+    // ===== Enhanced Filter Implementations (CamScanner quality) =====
+
+    /** Enhanced grayscale: adaptive background + text sharpening */
+    private fun applyGrayscaleEnhanced(bitmap: Bitmap, brightness: Float, contrast: Float): Bitmap {
+        val w = bitmap.width
+        val h = bitmap.height
+        val pixels = IntArray(w * h)
+        bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+
+        val gray = ByteArray(w * h)
+        val c = contrast
+        val b = (brightness - 1f) * 255
+
+        for (i in pixels.indices) {
+            val p = pixels[i]
+            val r = (p shr 16 and 0xFF).toFloat()
+            val g = (p shr 8 and 0xFF).toFloat()
+            val bl = (p and 0xFF).toFloat()
+            var gval = (0.2126f * r + 0.7152f * g + 0.0722f * bl) * c + b
+            gval = max(0f, min(255f, gval))
+            gray[i] = gval.toInt().toByte()
+        }
+
+        // Remove shadows (paper folds)
+        val noShadow = removeShadowsAndHighlights(gray, w, h)
+        
+        // Adaptive background normalization with larger radius for smoother background
+        val normalized = estimateBackgroundAndNormalizeAdaptive(noShadow, w, h)
+        
+        // Text sharpening (unsharp mask)
+        val sharpened = sharpenText(normalized, w, h)
+
+        val result = IntArray(w * h)
+        for (i in sharpened.indices) {
+            val v = (sharpened[i].toInt() and 0xFF).toFloat()
+            // Gentle sigmoid boost for midtones
+            val boosted = 255f * (1f / (1f + exp(-(v - 128f) * 0.015f)))
+            val finalV = (v * 0.6f + boosted * 0.4f).coerceIn(0f, 255f)
+            val iv = finalV.toInt()
+            result[i] = (0xFF shl 24) or (iv shl 16) or (iv shl 8) or iv
+        }
+
+        val outBitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        outBitmap.setPixels(result, 0, w, 0, 0, w, h)
+        return outBitmap
+    }
+
+    /** Enhanced B&W: Sauvola adaptive threshold + shadow removal + text cleanup */
+    private fun applyBlackWhiteEnhanced(bitmap: Bitmap, brightness: Float, contrast: Float): Bitmap {
+        val w = bitmap.width
+        val h = bitmap.height
+        val pixels = IntArray(w * h)
+        bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+
+        val gray = ByteArray(w * h)
+        val c = contrast
+        val b = (brightness - 1f) * 255
+
+        for (i in pixels.indices) {
+            val p = pixels[i]
+            val r = (p shr 16 and 0xFF).toFloat()
+            val g = (p shr 8 and 0xFF).toFloat()
+            val bl = (p and 0xFF).toFloat()
+            var gval = (0.2126f * r + 0.7152f * g + 0.0722f * bl) * c + b
+            gval = max(0f, min(255f, gval))
+            gray[i] = gval.toInt().toByte()
+        }
+
+        // Remove shadows first
+        val noShadow = removeShadowsAndHighlights(gray, w, h)
+        
+        // Adaptive background normalization
+        val normalized = estimateBackgroundAndNormalizeAdaptive(noShadow, w, h)
+        
+        // Sauvola adaptive threshold (handles uneven lighting)
+        val bw = sauvolaThreshold(normalized, w, h, contrast, brightness)
+        
+        // Morphological cleanup: close (connect broken strokes) then open (remove noise)
+        val closed = morphClose(bw, w, h, 1)
+        val cleaned = morphOpen(closed, w, h, 1)
+
+        val bwBitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        bwBitmap.setPixels(cleaned, 0, w, 0, 0, w, h)
+        return bwBitmap
+    }
+
+    /** Enhanced color: clean background + enhance saturation/contrast */
+    private fun applyColorEnhanced(bitmap: Bitmap, brightness: Float, contrast: Float, saturation: Float, scale: Float): Bitmap {
+        val w = bitmap.width
+        val h = bitmap.height
+        
+        // First, create grayscale for background estimation
+        val pixels = IntArray(w * h)
+        bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+        
+        val gray = ByteArray(w * h)
+        for (i in pixels.indices) {
+            val p = pixels[i]
+            val r = (p shr 16 and 0xFF).toFloat()
+            val g = (p shr 8 and 0xFF).toFloat()
+            val bl = (p and 0xFF).toFloat()
+            val gval = (0.2126f * r + 0.7152f * g + 0.0722f * bl)
+            gray[i] = gval.toInt().toByte()
+        }
+        
+        // Remove shadows from luminance
+        val noShadow = removeShadowsAndHighlights(gray, w, h)
+        val normalized = estimateBackgroundAndNormalizeAdaptive(noShadow, w, h)
+        
+        // Apply background normalization to each color channel
+        val result = IntArray(w * h)
+        for (y in 0 until h) {
+            for (x in 0 until w) {
+                val idx = y * w + x
+                val p = pixels[idx]
+                val r = (p shr 16 and 0xFF).toFloat()
+                val g = (p shr 8 and 0xFF).toFloat()
+                val bl = (p and 0xFF).toFloat()
+                
+                // Normalize each channel by background
+                val bg = max(1, (normalized[idx].toInt() and 0xFF))
+                val normR = min(255f, r * 255f / bg)
+                val normG = min(255f, g * 255f / bg)
+                val normB = min(255f, bl * 255f / bg)
+                
+                // Enhance saturation
+                val luminance = 0.2126f * normR + 0.7152f * normG + 0.0722f * normB
+                val satR = luminance + saturation * (normR - luminance)
+                val satG = luminance + saturation * (normG - luminance)
+                val satB = luminance + saturation * (normB - luminance)
+                
+                // Apply contrast/brightness
+                val c = contrast
+                val b = (brightness - 1f) * 255
+                val finalR = (satR * c + b).coerceIn(0f, 255f)
+                val finalG = (satG * c + b).coerceIn(0f, 255f)
+                val finalB = (satB * c + b).coerceIn(0f, 255f)
+                
+                // Scale for vividness
+                val scaledR = (finalR * scale).coerceIn(0f, 255f)
+                val scaledG = (finalG * scale).coerceIn(0f, 255f)
+                val scaledB = (finalB * scale).coerceIn(0f, 255f)
+                
+                result[idx] = (0xFF shl 24) or (scaledR.toInt() shl 16) or (scaledG.toInt() shl 8) or scaledB.toInt()
+            }
+        }
+        
+        val outBitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        outBitmap.setPixels(result, 0, w, 0, 0, w, h)
+        return outBitmap
+    }
+
+    /** Enhanced blackboard: white text on dark background */
+    private fun applyBlackboardEnhanced(bitmap: Bitmap, brightness: Float, contrast: Float): Bitmap {
+        val w = bitmap.width
+        val h = bitmap.height
+        val pixels = IntArray(w * h)
+        bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+
+        val gray = ByteArray(w * h)
+        val c = contrast
+        val b = (brightness - 1f) * 255
+
+        for (i in pixels.indices) {
+            val p = pixels[i]
+            val r = (p shr 16 and 0xFF).toFloat()
+            val g = (p shr 8 and 0xFF).toFloat()
+            val bl = (p and 0xFF).toFloat()
+            var gval = (0.2126f * r + 0.7152f * g + 0.0722f * bl) * c + b
+            gval = max(0f, min(255f, gval))
+            gray[i] = gval.toInt().toByte()
+        }
+
+        val noShadow = removeShadowsAndHighlights(gray, w, h)
+        val normalized = estimateBackgroundAndNormalizeAdaptive(noShadow, w, h)
+
+        // Invert for white-on-black
+        val inverted = ByteArray(w * h)
+        for (i in normalized.indices) {
+            inverted[i] = (255 - (normalized[i].toInt() and 0xFF)).toByte()
+        }
+
+        // Sauvola threshold on inverted
+        val bw = sauvolaThreshold(inverted, w, h, contrast, brightness)
+        // Morphological cleanup: close then open
+        val closed = morphClose(bw, w, h, 1)
+        val cleaned = morphOpen(closed, w, h, 1)
+
+        val bwBitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        bwBitmap.setPixels(cleaned, 0, w, 0, 0, w, h)
+        return bwBitmap
+    }
+
+    /** Enhanced blackboard reverse: black text on white from whiteboard */
+    private fun applyBlackboardReverseEnhanced(bitmap: Bitmap, brightness: Float, contrast: Float): Bitmap {
+        val w = bitmap.width
+        val h = bitmap.height
+        val pixels = IntArray(w * h)
+        bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+
+        val gray = ByteArray(w * h)
+        val c = contrast
+        val b = (brightness - 1f) * 255
+
+        for (i in pixels.indices) {
+            val p = pixels[i]
+            val r = (p shr 16 and 0xFF).toFloat()
+            val g = (p shr 8 and 0xFF).toFloat()
+            val bl = (p and 0xFF).toFloat()
+            var gval = (0.2126f * r + 0.7152f * g + 0.0722f * bl) * c + b
+            gval = max(0f, min(255f, gval))
+            gray[i] = gval.toInt().toByte()
+        }
+
+        val noShadow = removeShadowsAndHighlights(gray, w, h)
+        val normalized = estimateBackgroundAndNormalizeAdaptive(noShadow, w, h)
+        
+        // Sauvola threshold (not inverted)
+        val bw = sauvolaThreshold(normalized, w, h, contrast, brightness)
+        // Morphological cleanup: close then open
+        val closed = morphClose(bw, w, h, 1)
+        val cleaned = morphOpen(closed, w, h, 1)
+
+        val bwBitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        bwBitmap.setPixels(cleaned, 0, w, 0, 0, w, h)
+        return bwBitmap
+    }
+
+    // ===== Helper Methods for Enhanced Filters =====
+
+    /** Remove shadows + highlights using multi-scale background estimation */
+    private fun removeShadowsAndHighlights(gray: ByteArray, w: Int, h: Int): ByteArray {
+        // Multi-scale background: combine small (texture), medium (shadows), large (global illumination)
+        val rSmall = max(5, min(w, h) / 100)   // Paper texture
+        val rMedium = max(15, min(w, h) / 30)  // Shadows/folds
+        val rLarge = max(40, min(w, h) / 15)   // Global illumination
+        
+        val bgSmall = boxBlurGray(gray, w, h, rSmall)
+        val bgMedium = boxBlurGray(gray, w, h, rMedium)
+        val bgLarge = boxBlurGray(gray, w, h, rLarge)
+        
+        // Weighted combination: emphasize medium for shadows
+        val combinedBg = ByteArray(w * h)
+        for (i in gray.indices) {
+            val v = (bgSmall[i].toInt() * 1 + bgMedium[i].toInt() * 3 + bgLarge[i].toInt() * 1) / 5
+            combinedBg[i] = v.toByte()
+        }
+        
+        // Normalize with highlight/shadow compression
+        val result = ByteArray(w * h)
+        for (i in gray.indices) {
+            val g = gray[i].toInt() and 0xFF
+            val bg = max(1, combinedBg[i].toInt() and 0xFF)
+            val ratio = g.toFloat() / bg
+            
+            // Compress both shadows (ratio < 1) and highlights (ratio > 1)
+            val corrected = when {
+                ratio < 0.88f -> (g + (bg - g) * 0.7f).coerceIn(0f, 255f)  // Shadow lift
+                ratio > 1.12f -> (g - (g - bg) * 0.5f).coerceIn(0f, 255f)   // Highlight compress
+                else -> g.toFloat()
+            }
+            result[i] = corrected.toInt().toByte()
+        }
+        return result
+    }
+
+    /** Multi-scale adaptive background normalization with white-point calibration */
+    private fun estimateBackgroundAndNormalizeAdaptive(gray: ByteArray, w: Int, h: Int): ByteArray {
+        // Two-pass: coarse (shadows) + fine (texture)
+        val rCoarse = max(30, min(w, h) / 25)
+        val rFine = max(5, min(w, h) / 80)
+        
+        val bgCoarse = boxBlurGray(gray, w, h, rCoarse)
+        val bgFine = boxBlurGray(gray, w, h, rFine)
+        
+        // Combine: coarse for large-scale, fine for local contrast
+        val combinedBg = ByteArray(w * h)
+        for (i in gray.indices) {
+            val v = (bgCoarse[i].toInt() * 2 + bgFine[i].toInt() * 1) / 3
+            combinedBg[i] = v.toByte()
+        }
+        
+        // White-point normalization: find 99th percentile as "paper white"
+        val histogram = IntArray(256)
+        for (v in combinedBg) histogram[v.toInt() and 0xFF]++
+        
+        var total = 0
+        var whitePoint = 255
+        for (i in 255 downTo 0) {
+            total += histogram[i]
+            if (total >= (w * h) / 100) { // Top 1%
+                whitePoint = i
+                break
+            }
+        }
+        whitePoint = whitePoint.coerceIn(200, 255) // Clamp
+        
+        val normalized = ByteArray(w * h)
+        for (i in gray.indices) {
+            val g = gray[i].toInt() and 0xFF
+            val bg = max(1, combinedBg[i].toInt() and 0xFF)
+            
+            // Normalize to white point
+            var n = (g * whitePoint / bg).coerceIn(0, whitePoint)
+            
+            // Gamma correction for paper-like response
+            n = (255f * Math.pow((n / 255f).toDouble(), 0.9)).toInt().coerceIn(0, 255)
+            normalized[i] = n.toByte()
+        }
+        return normalized
+    }
+
+    /** Text sharpening using unsharp mask */
+    private fun sharpenText(gray: ByteArray, w: Int, h: Int): ByteArray {
+        // Create blurred version
+        val blurRadius = 2
+        val blurred = boxBlurGray(gray, w, h, blurRadius)
+        
+        val result = ByteArray(w * h)
+        val amount = 0.6f // Sharpening strength
+        for (i in gray.indices) {
+            val g = gray[i].toInt() and 0xFF
+            val b = blurred[i].toInt() and 0xFF
+            val sharpened = (g + (g - b) * amount).coerceIn(0f, 255f)
+            result[i] = sharpened.toInt().toByte()
+        }
+        return result
+    }
+
+    /** Enhanced binary cleanup: preserve thin strokes, better noise removal */
+    private fun cleanupBinaryEnhanced(bw: IntArray, w: Int, h: Int): IntArray {
+        val white = 0xFFFFFFFF.toInt()
+        val black = 0xFF000000.toInt()
+        val cleaned = IntArray(w * h)
+        
+        // First pass: count neighbors
+        val neighborCount = IntArray(w * h)
+        for (y in 1 until h - 1) {
+            val row = y * w
+            for (x in 1 until w - 1) {
+                val idx = row + x
+                val isBlack = bw[idx] == black
+                var blackNeighbors = 0
+                for (dy in -1..1) {
+                    for (dx in -1..1) {
+                        if (dy == 0 && dx == 0) continue
+                        if (bw[(y + dy) * w + (x + dx)] == black) blackNeighbors++
+                    }
+                }
+                neighborCount[idx] = blackNeighbors
+            }
+        }
+        
+        // Second pass: smart cleanup
+        for (y in 1 until h - 1) {
+            val row = y * w
+            for (x in 1 until w - 1) {
+                val idx = row + x
+                val isBlack = bw[idx] == black
+                val blackNeighbors = neighborCount[idx]
+                
+                cleaned[idx] = when {
+                    // Remove isolated black noise (1-2 neighbors)
+                    isBlack && blackNeighbors <= 2 -> white
+                    // Fill small white holes in strokes (7-8 neighbors)
+                    !isBlack && blackNeighbors >= 7 -> black
+                    // Preserve thin lines (3-4 neighbors = stroke)
+                    isBlack && blackNeighbors >= 3 && blackNeighbors <= 4 -> black
+                    else -> bw[idx]
+                }
+            }
+        }
+        // Copy borders
+        for (x in 0 until w) { cleaned[x] = bw[x]; cleaned[(h - 1) * w + x] = bw[(h - 1) * w + x] }
+        for (y in 0 until h) { cleaned[y * w] = bw[y * w]; cleaned[y * w + w - 1] = bw[y * w + w - 1] }
+        return cleaned
+    }
+
+    /** Morphological operations for binary cleanup */
+    private fun morphClose(bw: IntArray, w: Int, h: Int, radius: Int): IntArray {
+        val white = 0xFFFFFFFF.toInt()
+        val black = 0xFF000000.toInt()
+        // Dilate then erode
+        val dilated = IntArray(w * h)
+        for (y in 0 until h) {
+            for (x in 0 until w) {
+                var hasBlack = false
+                for (dy in -radius..radius) {
+                    for (dx in -radius..radius) {
+                        val ny = (y + dy).coerceIn(0, h - 1)
+                        val nx = (x + dx).coerceIn(0, w - 1)
+                        if (bw[ny * w + nx] == black) { hasBlack = true; break }
+                    }
+                    if (hasBlack) break
+                }
+                dilated[y * w + x] = if (hasBlack) black else white
+            }
+        }
+        val eroded = IntArray(w * h)
+        for (y in 0 until h) {
+            for (x in 0 until w) {
+                var allBlack = true
+                for (dy in -radius..radius) {
+                    for (dx in -radius..radius) {
+                        val ny = (y + dy).coerceIn(0, h - 1)
+                        val nx = (x + dx).coerceIn(0, w - 1)
+                        if (dilated[ny * w + nx] == white) { allBlack = false; break }
+                    }
+                    if (!allBlack) break
+                }
+                eroded[y * w + x] = if (allBlack) black else white
+            }
+        }
+        return eroded
+    }
+
+    private fun morphOpen(bw: IntArray, w: Int, h: Int, radius: Int): IntArray {
+        val white = 0xFFFFFFFF.toInt()
+        val black = 0xFF000000.toInt()
+        // Erode then dilate
+        val eroded = IntArray(w * h)
+        for (y in 0 until h) {
+            for (x in 0 until w) {
+                var allBlack = true
+                for (dy in -radius..radius) {
+                    for (dx in -radius..radius) {
+                        val ny = (y + dy).coerceIn(0, h - 1)
+                        val nx = (x + dx).coerceIn(0, w - 1)
+                        if (bw[ny * w + nx] == white) { allBlack = false; break }
+                    }
+                    if (!allBlack) break
+                }
+                eroded[y * w + x] = if (allBlack) black else white
+            }
+        }
+        val dilated = IntArray(w * h)
+        for (y in 0 until h) {
+            for (x in 0 until w) {
+                var hasBlack = false
+                for (dy in -radius..radius) {
+                    for (dx in -radius..radius) {
+                        val ny = (y + dy).coerceIn(0, h - 1)
+                        val nx = (x + dx).coerceIn(0, w - 1)
+                        if (eroded[ny * w + nx] == black) { hasBlack = true; break }
+                    }
+                    if (hasBlack) break
+                }
+                dilated[y * w + x] = if (hasBlack) black else white
+            }
+        }
+        return dilated
+    }
+
+    // ===== Fast Filter Implementations (for preview/thumbnails) =====
+
+    /** Fast grayscale: simple ColorMatrix (no pixel loops) */
+    private fun applyGrayscaleFast(bitmap: Bitmap, brightness: Float, contrast: Float): Bitmap {
+        val cm = createGrayscaleMatrix(brightness, contrast)
+        val result = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(result)
+        val paint = Paint().apply { colorFilter = ColorMatrixColorFilter(cm) }
+        canvas.drawBitmap(bitmap, 0f, 0f, paint)
+        return result
+    }
+
+    /** Fast B&W: simple threshold after grayscale */
+    private fun applyBlackWhiteFast(bitmap: Bitmap, brightness: Float, contrast: Float): Bitmap {
+        val gray = applyGrayscaleFast(bitmap, brightness, contrast)
+        val w = gray.width
+        val h = gray.height
+        val pixels = IntArray(w * h)
+        gray.getPixels(pixels, 0, w, 0, 0, w, h)
+        
+        // Simple Otsu threshold (single pass)
+        val histogram = IntArray(256)
+        for (p in pixels) {
+            val g = (0.2126f * ((p shr 16) and 0xFF) + 0.7152f * ((p shr 8) and 0xFF) + 0.0722f * (p and 0xFF)).toInt()
+            histogram[g]++
+        }
+        
+        var threshold = 128
+        var maxVar = 0.0
+        val total = w * h
+        var sum = 0
+        for (i in 0..255) sum += i * histogram[i]
+        
+        var sumB = 0
+        var wB = 0
+        for (t in 0..255) {
+            wB += histogram[t]
+            if (wB == 0) continue
+            val wF = total - wB
+            if (wF == 0) break
+            sumB += t * histogram[t]
+            val mB = sumB.toDouble() / wB
+            val mF = (sum - sumB).toDouble() / wF
+            val varBetween = wB.toDouble() * wF * (mB - mF) * (mB - mF)
+            if (varBetween > maxVar) {
+                maxVar = varBetween
+                threshold = t
+            }
+        }
+        
+        val white = 0xFFFFFFFF.toInt()
+        val black = 0xFF000000.toInt()
+        val bw = IntArray(w * h)
+        for (i in pixels.indices) {
+            val g = (0.2126f * ((pixels[i] shr 16) and 0xFF) + 0.7152f * ((pixels[i] shr 8) and 0xFF) + 0.0722f * (pixels[i] and 0xFF)).toInt()
+            bw[i] = if (g >= threshold) white else black
+        }
+        
+        val bwBitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        bwBitmap.setPixels(bw, 0, w, 0, 0, w, h)
+        return bwBitmap
+    }
+
+    /** Fast color: ColorMatrix only */
+    private fun applyColorFast(bitmap: Bitmap, brightness: Float, contrast: Float, saturation: Float, scale: Float): Bitmap {
+        val cm = ColorMatrix().apply {
+            setSaturation(saturation)
+            setScale(scale, scale, scale, 1f)
+        }
+        val cm2 = createColorMatrix(1f, contrast, brightness)
+        cm.postConcat(cm2)
+        
+        val result = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(result)
+        val paint = Paint().apply { colorFilter = ColorMatrixColorFilter(cm) }
+        canvas.drawBitmap(bitmap, 0f, 0f, paint)
+        return result
+    }
+
+    /** Fast blackboard: invert + simple threshold */
+    private fun applyBlackboardFast(bitmap: Bitmap, brightness: Float, contrast: Float): Bitmap {
+        val gray = applyGrayscaleFast(bitmap, brightness, contrast)
+        val w = gray.width
+        val h = gray.height
+        val pixels = IntArray(w * h)
+        gray.getPixels(pixels, 0, w, 0, 0, w, h)
+        
+        // Invert and threshold
+        val histogram = IntArray(256)
+        for (p in pixels) {
+            val g = 255 - (0.2126f * ((p shr 16) and 0xFF) + 0.7152f * ((p shr 8) and 0xFF) + 0.0722f * (p and 0xFF)).toInt()
+            histogram[g.coerceIn(0, 255)]++
+        }
+        
+        var threshold = 128
+        var maxVar = 0.0
+        val total = w * h
+        var sum = 0
+        for (i in 0..255) sum += i * histogram[i]
+        var sumB = 0
+        var wB = 0
+        for (t in 0..255) {
+            wB += histogram[t]
+            if (wB == 0) continue
+            val wF = total - wB
+            if (wF == 0) break
+            sumB += t * histogram[t]
+            val mB = sumB.toDouble() / wB
+            val mF = (sum - sumB).toDouble() / wF
+            val varBetween = wB.toDouble() * wF * (mB - mF) * (mB - mF)
+            if (varBetween > maxVar) {
+                maxVar = varBetween
+                threshold = t
+            }
+        }
+        
+        val white = 0xFFFFFFFF.toInt()
+        val black = 0xFF000000.toInt()
+        val bw = IntArray(w * h)
+        for (i in pixels.indices) {
+            val g = 255 - (0.2126f * ((pixels[i] shr 16) and 0xFF) + 0.7152f * ((pixels[i] shr 8) and 0xFF) + 0.0722f * (pixels[i] and 0xFF)).toInt()
+            bw[i] = if (g >= threshold) white else black
+        }
+        
+        val bwBitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        bwBitmap.setPixels(bw, 0, w, 0, 0, w, h)
+        return bwBitmap
+    }
+
+    /** Fast blackboard reverse: simple threshold (not inverted) */
+    private fun applyBlackboardReverseFast(bitmap: Bitmap, brightness: Float, contrast: Float): Bitmap {
+        return applyBlackWhiteFast(bitmap, brightness, contrast)
     }
 
     // ===== Optimized background estimation (uses fallback Kotlin implementation) =====
@@ -537,8 +1172,9 @@ object ImageProcessor {
             }
         }
 
-        val radius = max(4, min(w, h) / 40)
-        val k = 0.35f
+        // Tuned for document text: lower k for high-contrast text, larger radius for stroke width
+        val radius = max(6, min(w, h) / 30)
+        val k = 0.25f
         val R = 128f
         val white = 0xFFFFFFFF.toInt()
         val black = 0xFF000000.toInt()
