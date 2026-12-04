@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Matrix
 import android.graphics.Rect
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -18,6 +19,8 @@ import com.example.athenix_apps.ScanViewModel
 import com.example.athenix_apps.databinding.FragmentEditBinding
 import com.example.athenix_apps.scan.ScanFilter
 import com.example.athenix_apps.ui.edit.FilterAdapter
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
@@ -171,12 +174,22 @@ class EditFragment : Fragment() {
         // Tool buttons
         binding.btnRotate.setOnClickListener {
             viewModel.rotate()
+            android.widget.Toast.makeText(requireContext(), "Diputar 90°", android.widget.Toast.LENGTH_SHORT).show()
         }
 
         binding.btnCrop.setOnClickListener {
             isCropMode = !isCropMode
             binding.cropOverlay.visibility = if (isCropMode) View.VISIBLE else View.GONE
+            
+            // Visual feedback for crop mode
             if (isCropMode) {
+                binding.btnCrop.setText("Selesai Potong")
+                binding.btnCrop.setIconResource(R.drawable.ic_check)
+                binding.btnCrop.setBackgroundTintList(
+                    androidx.core.content.ContextCompat.getColorStateList(requireContext(), R.color.fresh_teal)
+                )
+                binding.btnCrop.setTextColor(androidx.core.content.ContextCompat.getColor(requireContext(), R.color.white))
+                
                 // Enter crop mode: show raw preview bitmap, init corners from detected or default
                 viewModel.setShowOriginal(true)
                 viewModel.previewBitmap.value?.let { bitmap ->
@@ -206,9 +219,19 @@ class EditFragment : Fragment() {
                     )
                     viewModel.updateCorners(corners)
                 }
+                
+                android.widget.Toast.makeText(requireContext(), "Geser sudut untuk mengatur crop", android.widget.Toast.LENGTH_SHORT).show()
             } else {
+                binding.btnCrop.setText("Potong")
+                binding.btnCrop.setIconResource(R.drawable.ic_crop)
+                binding.btnCrop.setBackgroundTintList(
+                    androidx.core.content.ContextCompat.getColorStateList(requireContext(), R.color.blue_600)
+                )
+                binding.btnCrop.setTextColor(androidx.core.content.ContextCompat.getColor(requireContext(), R.color.white))
+                
                 // Exit crop mode: back to filtered view
                 viewModel.setShowOriginal(false)
+                android.widget.Toast.makeText(requireContext(), "Crop diterapkan", android.widget.Toast.LENGTH_SHORT).show()
             }
         }
 
@@ -216,29 +239,78 @@ class EditFragment : Fragment() {
         // Use AtomicReference to hold adapter reference across closures
         val filterAdapterRef = AtomicReference<FilterAdapter?>(null)
         
+        // Overlay tracking fields
+        var filterOverlayShownAt = 0L
+        var filterOverlayBase: Bitmap? = null
+        var filterOverlayJob: Job? = null
+        
+        // Function to show filter scanning animation
+        fun showFilterScanningAnimation(filter: ScanFilter) {
+            // Capture the current processedPreview as overlay base
+            filterOverlayBase = viewModel.processedPreview.value
+            filterOverlayShownAt = SystemClock.uptimeMillis()
+            
+            binding.filterScanningOverlay.visibility = View.VISIBLE
+            binding.tvFilterScanningText.text = "Menerapkan $filter..."
+            
+            // Cancel any existing fallback job
+            filterOverlayJob?.cancel()
+            
+            // Fallback: hide overlay after 1500ms max
+            filterOverlayJob = lifecycleScope.launch {
+                delay(1500)
+                if (binding.filterScanningOverlay.visibility == View.VISIBLE) {
+                    binding.filterScanningOverlay.visibility = View.GONE
+                }
+            }
+        }
+        
+        // Hide overlay when new processedPreview arrives (different from base, min 350ms visible)
         lifecycleScope.launch {
-            viewModel.previewBitmap.collect { bitmap ->
-                if (bitmap != null && filterAdapterRef.get() == null) {
-                    // First time bitmap is available - create adapter
-                    val adapter = FilterAdapter(lifecycleScope, bitmap) { filter ->
-                        if (!viewModel.showOriginal.value) {
-                            android.widget.Toast.makeText(requireContext(), "Filter: $filter", android.widget.Toast.LENGTH_SHORT).show()
-                            viewModel.setFilter(filter)
-                        }
+            viewModel.processedPreview.collect { processed ->
+                if (processed != null && filterOverlayBase !== processed && 
+                    binding.filterScanningOverlay.visibility == View.VISIBLE) {
+                    val elapsed = SystemClock.uptimeMillis() - filterOverlayShownAt
+                    if (elapsed >= 350) {
+                        binding.filterScanningOverlay.visibility = View.GONE
+                        filterOverlayJob?.cancel()
                     }
-                    binding.rvFilters.adapter = adapter
-                    adapter.updateSelectedFilter(viewModel.filter.value)
-                    filterAdapterRef.set(adapter)
                 }
             }
         }
 
-        // Enable/disable filter RecyclerView based on view mode
+        // Single collector for previewBitmap - handles both adapter creation and thumbnail regeneration
         lifecycleScope.launch {
-            viewModel.showOriginal.collect { showOrig ->
-                val enabled = !showOrig
-                binding.rvFilters.isEnabled = enabled
-                binding.rvFilters.alpha = if (enabled) 1.0f else 0.5f
+            viewModel.previewBitmap.collect { bitmap ->
+                if (bitmap != null) {
+                    val currentAdapter = filterAdapterRef.get()
+                    if (currentAdapter == null) {
+                        // First time bitmap is available - create adapter
+                        val adapter = FilterAdapter(lifecycleScope, bitmap) { filter ->
+                            // Always exit original view when selecting a filter
+                            if (viewModel.showOriginal.value) {
+                                viewModel.setShowOriginal(false)
+                            }
+                            showFilterScanningAnimation(filter)
+                            viewModel.setFilter(filter)
+                        }
+                        binding.rvFilters.adapter = adapter
+                        adapter.updateSelectedFilter(viewModel.filter.value)
+                        filterAdapterRef.set(adapter)
+                    } else {
+                        // Recreate adapter with new source bitmap (after crop/rotate)
+                        val newAdapter = FilterAdapter(lifecycleScope, bitmap) { filter ->
+                            if (viewModel.showOriginal.value) {
+                                viewModel.setShowOriginal(false)
+                            }
+                            showFilterScanningAnimation(filter)
+                            viewModel.setFilter(filter)
+                        }
+                        newAdapter.updateSelectedFilter(viewModel.filter.value)
+                        binding.rvFilters.adapter = newAdapter
+                        filterAdapterRef.set(newAdapter)
+                    }
+                }
             }
         }
 
@@ -246,24 +318,6 @@ class EditFragment : Fragment() {
         lifecycleScope.launch {
             viewModel.filter.collect { currentFilter ->
                 filterAdapterRef.get()?.updateSelectedFilter(currentFilter)
-            }
-        }
-
-        // Regenerate thumbnails when preview bitmap changes (e.g., after crop/rotate)
-        lifecycleScope.launch {
-            viewModel.previewBitmap.collect { bitmap ->
-                if (bitmap != null) {
-                    val currentAdapter = filterAdapterRef.get()
-                    if (currentAdapter != null) {
-                        // Recreate adapter with new source bitmap
-                        val newAdapter = FilterAdapter(lifecycleScope, bitmap) { filter ->
-                            if (!viewModel.showOriginal.value) viewModel.setFilter(filter)
-                        }
-                        newAdapter.updateSelectedFilter(viewModel.filter.value)
-                        binding.rvFilters.adapter = newAdapter
-                        filterAdapterRef.set(newAdapter)
-                    }
-                }
             }
         }
 
@@ -299,7 +353,7 @@ class EditFragment : Fragment() {
                 binding.cropOverlay.visibility = View.GONE
                 viewModel.setShowOriginal(false)
             }
-            viewModel.setFilter(ScanFilter.GRAYSCALE)
+            viewModel.setFilter(ScanFilter.HITAM_PUTIH)
             viewModel.setBrightness(1.0f)
             viewModel.setContrast(1.0f)
             viewModel.setRotation(0)

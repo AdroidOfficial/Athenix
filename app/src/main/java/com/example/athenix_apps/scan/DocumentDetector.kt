@@ -73,9 +73,7 @@ object DocumentDetector {
             val kernel = Imgproc.getStructuringElement(Imgproc.MORPH_RECT, Size(3.0, 3.0))
             Imgproc.morphologyEx(edgesMat, morphedMat, Imgproc.MORPH_CLOSE, kernel)
 
-            // Find contours
-            val contours = ArrayList<MatOfPoint>()
-            val hierarchy = Mat()
+            // Find contours - use the outer variables (no shadowing)
             Imgproc.findContours(morphedMat, contours, hierarchy, Imgproc.RETR_EXTERNAL, Imgproc.CHAIN_APPROX_SIMPLE)
 
             // Find the largest 4-sided contour that could be a document

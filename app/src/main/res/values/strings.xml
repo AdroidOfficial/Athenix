@@ -76,6 +76,10 @@
     <string name="scan_message">Foto dokumen langsung dari kamera untuk hasil terbaik</string>
     <string name="scan_open_camera">Buka Kamera</string>
     <string name="scan_from_gallery">Pilih dari Galeri</string>
+    <string name="scan_scanning">Memindai...</string>
+    <string name="scan_detecting_edges">Mendeteksi tepi dokumen</string>
+    <string name="scan_processing">Memproses gambar</string>
+    <string name="filter_applying">Menerapkan filter...</string>
 
     <!-- Riwayat -->
     <string name="riwayat_title">Riwayat Perubahan</string>

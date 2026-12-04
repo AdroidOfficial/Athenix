@@ -28,13 +28,14 @@ import kotlin.math.min
 import kotlin.math.exp
 import kotlin.math.sqrt
 import kotlin.math.roundToInt
+import kotlin.math.floor
 import kotlin.math.pow
 
 object ImageProcessor {
 
     private const val MAX_PREVIEW_SIDE = 1280
     private const val MAX_FULL_SIDE = 1600
-    private const val FAST_PREVIEW_SIDE = 640  // Fast filter preview
+    private const val FAST_PREVIEW_SIDE = 480  // Fast filter preview (smaller = faster)
     private const val BLUR_RADIUS = 15f
 
     // Simple LRU cache for filter results (key: bitmap hash + filter + brightness + contrast)
@@ -109,32 +110,50 @@ object ImageProcessor {
     suspend fun flattenDocument(src: Bitmap, corners: List<PointF>): Bitmap = withContext(Dispatchers.Default) {
         require(corners.size == 4) { "Need exactly 4 corners" }
 
+        // Work on a copy to avoid crashes if source bitmap gets recycled externally
+        val workingSrc = src.copy(Bitmap.Config.ARGB_8888, true)
+
         val (topLeft, topRight, bottomRight, bottomLeft) = corners
 
         val width = (distance(topLeft, topRight) + distance(bottomLeft, bottomRight)) / 2
         val height = (distance(topLeft, bottomLeft) + distance(topRight, bottomRight)) / 2
 
-        val srcPoints = floatArrayOf(
-            topLeft.x, topLeft.y,
-            topRight.x, topRight.y,
-            bottomRight.x, bottomRight.y,
-            bottomLeft.x, bottomLeft.y
+        // Clamp output size to 0.5x .. 2x source dimensions
+        val maxW = (workingSrc.width * 2).toFloat()
+        val maxH = (workingSrc.height * 2).toFloat()
+        val minW = (workingSrc.width * 0.5f).toFloat()
+        val minH = (workingSrc.height * 0.5f).toFloat()
+        val outW = width.coerceIn(minW, maxW).toInt()
+        val outH = height.coerceIn(minH, maxH).toInt()
+
+        // Compute homography: dstRect (0,0)-(outW,outH) -> srcCorners
+        val H = computeHomography(
+            floatArrayOf(0f, 0f, outW.toFloat(), 0f, outW.toFloat(), outH.toFloat(), 0f, outH.toFloat()),
+            floatArrayOf(topLeft.x, topLeft.y, topRight.x, topRight.y, bottomRight.x, bottomRight.y, bottomLeft.x, bottomLeft.y)
         )
 
-        val dstPoints = floatArrayOf(
-            0f, 0f,
-            width, 0f,
-            width, height,
-            0f, height
-        )
+        val result: Bitmap
+        if (H != null) {
+            result = applyHomography(workingSrc, H, outW, outH)
+        } else {
+            // Fallback to setPolyToPoly
+            val srcPoints = floatArrayOf(
+                topLeft.x, topLeft.y,
+                topRight.x, topRight.y,
+                bottomRight.x, bottomRight.y,
+                bottomLeft.x, bottomLeft.y
+            )
+            val dstPoints = floatArrayOf(0f, 0f, outW.toFloat(), 0f, outW.toFloat(), outH.toFloat(), 0f, outH.toFloat())
+            val matrix = Matrix()
+            matrix.setPolyToPoly(srcPoints, 0, dstPoints, 0, 4)
+            val fallbackResult = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(fallbackResult)
+            val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
+            canvas.drawBitmap(workingSrc, matrix, paint)
+            result = fallbackResult
+        }
 
-        val matrix = Matrix()
-        matrix.setPolyToPoly(srcPoints, 0, dstPoints, 0, 4)
-
-        val result = Bitmap.createBitmap(width.toInt(), height.toInt(), Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(result)
-        val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
-        canvas.drawBitmap(src, matrix, paint)
+        workingSrc.recycle()
         result
     }
 
@@ -142,6 +161,154 @@ object ImageProcessor {
         val dx = p2.x - p1.x
         val dy = p2.y - p1.y
         return Math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
+    }
+
+    // Compute 3x3 homography matrix mapping dstPoints -> srcPoints (both 8 elements: x0,y0,x1,y1,...)
+    // Using Direct Linear Transform (DLT) with 8-point Gauss-Jordan elimination
+    private fun computeHomography(dstPoints: FloatArray, srcPoints: FloatArray): FloatArray? {
+        // Build 8x9 matrix A for Ah = 0
+        val A = Array(8) { FloatArray(9) }
+        for (i in 0..3) {
+            val xd = dstPoints[i * 2]
+            val yd = dstPoints[i * 2 + 1]
+            val xs = srcPoints[i * 2]
+            val ys = srcPoints[i * 2 + 1]
+
+            val row = i * 2
+            // x equation
+            A[row][0] = xd
+            A[row][1] = yd
+            A[row][2] = 1f
+            A[row][3] = 0f
+            A[row][4] = 0f
+            A[row][5] = 0f
+            A[row][6] = -xd * xs
+            A[row][7] = -yd * xs
+            A[row][8] = -xs
+            // y equation
+            A[row + 1][0] = 0f
+            A[row + 1][1] = 0f
+            A[row + 1][2] = 0f
+            A[row + 1][3] = xd
+            A[row + 1][4] = yd
+            A[row + 1][5] = 1f
+            A[row + 1][6] = -xd * ys
+            A[row + 1][7] = -yd * ys
+            A[row + 1][8] = -ys
+        }
+
+        // Gauss-Jordan elimination to solve for h[0..7], h[8] = 1
+        val n = 8
+        val m = 9
+        for (col in 0 until n) {
+            // Find pivot
+            var pivot = col
+            while (pivot < n && Math.abs(A[pivot][col]) < 1e-6f) {
+                pivot++
+            }
+            if (pivot == n) return null // Singular
+            if (pivot != col) {
+                val tmp = A[col]
+                A[col] = A[pivot]
+                A[pivot] = tmp
+            }
+            // Normalize pivot row
+            val pivVal = A[col][col]
+            for (j in col until m) {
+                A[col][j] /= pivVal
+            }
+            // Eliminate other rows
+            for (row in 0 until n) {
+                if (row != col) {
+                    val factor = A[row][col]
+                    if (Math.abs(factor) > 1e-6f) {
+                        for (j in col until m) {
+                            A[row][j] -= factor * A[col][j]
+                        }
+                    }
+                }
+            }
+        }
+
+        val h = FloatArray(9)
+        for (i in 0 until 8) {
+            h[i] = A[i][8]
+        }
+        h[8] = 1f
+        return h
+    }
+
+    // Apply homography with bilinear sampling
+    private fun applyHomography(src: Bitmap, H: FloatArray, outW: Int, outH: Int): Bitmap {
+        val srcW = src.width
+        val srcH = src.height
+        val srcPixels = IntArray(srcW * srcH)
+        src.getPixels(srcPixels, 0, srcW, 0, 0, srcW, srcH)
+
+        val dstPixels = IntArray(outW * outH)
+
+        // H maps dst -> src: [xs, ys, ws]^T = H * [xd, yd, 1]^T
+        for (yd in 0 until outH) {
+            val baseIdx = yd * outW
+            for (xd in 0 until outW) {
+                // Homogeneous coordinates
+                val w = H[6] * xd + H[7] * yd + H[8]
+                if (Math.abs(w) < 1e-6f) {
+                    dstPixels[baseIdx + xd] = -1
+                    continue
+                }
+                val invW = 1f / w
+                val xs = (H[0] * xd + H[1] * yd + H[2]) * invW
+                val ys = (H[3] * xd + H[4] * yd + H[5]) * invW
+
+                // Bilinear sampling
+                val x0 = floor(xs).toInt()
+                val y0 = floor(ys).toInt()
+                val x1 = x0 + 1
+                val y1 = y0 + 1
+                val fx = xs - x0.toFloat()
+                val fy = ys - y0.toFloat()
+
+                if (x0 >= 0 && x1 < srcW && y0 >= 0 && y1 < srcH) {
+                    val p00 = srcPixels[y0 * srcW + x0]
+                    val p10 = srcPixels[y0 * srcW + x1]
+                    val p01 = srcPixels[y1 * srcW + x0]
+                    val p11 = srcPixels[y1 * srcW + x1]
+
+                    val r = bilinearInterp(fx, fy,
+                        (p00 shr 16) and 0xFF, (p10 shr 16) and 0xFF,
+                        (p01 shr 16) and 0xFF, (p11 shr 16) and 0xFF
+                    )
+                    val g = bilinearInterp(fx, fy,
+                        (p00 shr 8) and 0xFF, (p10 shr 8) and 0xFF,
+                        (p01 shr 8) and 0xFF, (p11 shr 8) and 0xFF
+                    )
+                    val b = bilinearInterp(fx, fy,
+                        p00 and 0xFF, p10 and 0xFF,
+                        p01 and 0xFF, p11 and 0xFF
+                    )
+                    val pixel = (0xFF.toInt() shl 24) or (r shl 16) or (g shl 8) or b
+                    dstPixels[baseIdx + xd] = pixel
+                } else if (xs >= 0f && xs < srcW && ys >= 0f && ys < srcH) {
+                    // Nearest neighbor for edge pixels
+                    val xi = xs.roundToInt().coerceIn(0, srcW - 1)
+                    val yi = ys.roundToInt().coerceIn(0, srcH - 1)
+                    dstPixels[baseIdx + xd] = srcPixels[yi * srcW + xi]
+                } else {
+                    dstPixels[baseIdx + xd] = -1
+                }
+            }
+        }
+
+        val result = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
+        result.setPixels(dstPixels, 0, outW, 0, 0, outW, outH)
+        return result
+    }
+
+    private fun bilinearInterp(fx: Float, fy: Float, v00: Int, v10: Int, v01: Int, v11: Int): Int {
+        val fx1 = 1f - fx
+        val fy1 = 1f - fy
+        return (fx1 * fy1 * v00 + fx * fy1 * v10 + fx1 * fy * v01 + fx * fy * v11).roundToInt()
     }
 
     suspend fun rotate(src: Bitmap, degrees: Int): Bitmap = withContext(Dispatchers.Default) {
@@ -293,11 +460,6 @@ object ImageProcessor {
         hash = hash * 31 + (brightness * 100).toInt()
         hash = hash * 31 + (contrast * 100).toInt()
         hash = hash * 31 + if (fastMode) 1 else 0
-        // Add pixel sample for content awareness
-        val sampleIdx = (src.width * src.height / 2).coerceIn(0, src.width * src.height - 1)
-        val pixels = IntArray(1)
-        src.getPixels(pixels, 0, 1, sampleIdx % src.width, sampleIdx / src.width, 1, 1)
-        hash = hash * 31 + pixels[0]
         return hash
     }
 
@@ -905,55 +1067,38 @@ object ImageProcessor {
         return result
     }
 
-    /** Fast B&W: simple threshold after grayscale */
+    /** Fast B&W: luminance threshold < 140 with brightness/contrast */
     private fun applyBlackWhiteFast(bitmap: Bitmap, brightness: Float, contrast: Float): Bitmap {
-        val gray = applyGrayscaleFast(bitmap, brightness, contrast)
-        val w = gray.width
-        val h = gray.height
-        val pixels = IntArray(w * h)
-        gray.getPixels(pixels, 0, w, 0, 0, w, h)
-        
-        // Simple Otsu threshold (single pass)
-        val histogram = IntArray(256)
-        for (p in pixels) {
-            val g = (0.2126f * ((p shr 16) and 0xFF) + 0.7152f * ((p shr 8) and 0xFF) + 0.0722f * (p and 0xFF)).toInt()
-            histogram[g]++
-        }
-        
-        var threshold = 128
-        var maxVar = 0.0
-        val total = w * h
-        var sum = 0
-        for (i in 0..255) sum += i * histogram[i]
-        
-        var sumB = 0
-        var wB = 0
-        for (t in 0..255) {
-            wB += histogram[t]
-            if (wB == 0) continue
-            val wF = total - wB
-            if (wF == 0) break
-            sumB += t * histogram[t]
-            val mB = sumB.toDouble() / wB
-            val mF = (sum - sumB).toDouble() / wF
-            val varBetween = wB.toDouble() * wF * (mB - mF) * (mB - mF)
-            if (varBetween > maxVar) {
-                maxVar = varBetween
-                threshold = t
-            }
-        }
-        
-        val white = 0xFFFFFFFF.toInt()
-        val black = 0xFF000000.toInt()
-        val bw = IntArray(w * h)
+        val width = bitmap.width
+        val height = bitmap.height
+        val pixels = IntArray(width * height)
+        bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
+
+        // Apply brightness/contrast first, then luminance threshold
+        val contrastFactor = contrast * 2.5f  // Match enhanced behavior
+        val brightnessOffset = (brightness - 1f) * 255f
+
         for (i in pixels.indices) {
-            val g = (0.2126f * ((pixels[i] shr 16) and 0xFF) + 0.7152f * ((pixels[i] shr 8) and 0xFF) + 0.0722f * (pixels[i] and 0xFF)).toInt()
-            bw[i] = if (g >= threshold) white else black
+            val pixel = pixels[i]
+            val r = (pixel shr 16) and 0xFF
+            val g = (pixel shr 8) and 0xFF
+            val b = pixel and 0xFF
+
+            // Luminance (Rec. 709)
+            var lum = (0.299f * r + 0.587f * g + 0.114f * b)
+
+            // Apply brightness/contrast
+            lum = lum * contrastFactor + brightnessOffset
+            lum = lum.coerceIn(0f, 255f)
+
+            // Threshold at 140 (CamScanner style)
+            val bw = if (lum < 140f) -16777216 else -1
+            pixels[i] = bw
         }
-        
-        val bwBitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        bwBitmap.setPixels(bw, 0, w, 0, 0, w, h)
-        return bwBitmap
+
+        val result = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        result.setPixels(pixels, 0, width, 0, 0, width, height)
+        return result
     }
 
     /** Fast color: ColorMatrix only */
@@ -972,57 +1117,24 @@ object ImageProcessor {
         return result
     }
 
-    /** Fast blackboard: invert + simple threshold */
+    /** Fast blackboard: inverted high-contrast grayscale */
     private fun applyBlackboardFast(bitmap: Bitmap, brightness: Float, contrast: Float): Bitmap {
-        val gray = applyGrayscaleFast(bitmap, brightness, contrast)
-        val w = gray.width
-        val h = gray.height
-        val pixels = IntArray(w * h)
-        gray.getPixels(pixels, 0, w, 0, 0, w, h)
-        
-        // Invert and threshold
-        val histogram = IntArray(256)
-        for (p in pixels) {
-            val g = 255 - (0.2126f * ((p shr 16) and 0xFF) + 0.7152f * ((p shr 8) and 0xFF) + 0.0722f * (p and 0xFF)).toInt()
-            histogram[g.coerceIn(0, 255)]++
+        // Inverted high contrast grayscale
+        val cm = ColorMatrix().apply {
+            setSaturation(0f)
+            setScale(-3.0f, -3.0f, -3.0f, 1f)  // Invert + high contrast
         }
+        val cm2 = createColorMatrix(1f, contrast * 2.5f, brightness)
+        cm.postConcat(cm2)
         
-        var threshold = 128
-        var maxVar = 0.0
-        val total = w * h
-        var sum = 0
-        for (i in 0..255) sum += i * histogram[i]
-        var sumB = 0
-        var wB = 0
-        for (t in 0..255) {
-            wB += histogram[t]
-            if (wB == 0) continue
-            val wF = total - wB
-            if (wF == 0) break
-            sumB += t * histogram[t]
-            val mB = sumB.toDouble() / wB
-            val mF = (sum - sumB).toDouble() / wF
-            val varBetween = wB.toDouble() * wF * (mB - mF) * (mB - mF)
-            if (varBetween > maxVar) {
-                maxVar = varBetween
-                threshold = t
-            }
-        }
-        
-        val white = 0xFFFFFFFF.toInt()
-        val black = 0xFF000000.toInt()
-        val bw = IntArray(w * h)
-        for (i in pixels.indices) {
-            val g = 255 - (0.2126f * ((pixels[i] shr 16) and 0xFF) + 0.7152f * ((pixels[i] shr 8) and 0xFF) + 0.0722f * (pixels[i] and 0xFF)).toInt()
-            bw[i] = if (g >= threshold) white else black
-        }
-        
-        val bwBitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        bwBitmap.setPixels(bw, 0, w, 0, 0, w, h)
-        return bwBitmap
+        val result = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(result)
+        val paint = Paint().apply { colorFilter = ColorMatrixColorFilter(cm) }
+        canvas.drawBitmap(bitmap, 0f, 0f, paint)
+        return result
     }
 
-    /** Fast blackboard reverse: simple threshold (not inverted) */
+    /** Fast blackboard reverse: high contrast grayscale (not inverted) */
     private fun applyBlackboardReverseFast(bitmap: Bitmap, brightness: Float, contrast: Float): Bitmap {
         return applyBlackWhiteFast(bitmap, brightness, contrast)
     }

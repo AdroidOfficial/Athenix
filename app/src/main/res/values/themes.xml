@@ -47,4 +47,13 @@
         <item name="materialCardViewStyle">@style/Widget.Athenix.Card</item>
         <item name="sliderStyle">@style/Widget.Athenix.Slider</item>
     </style>
+
+    <!-- Splash theme -->
+    <style name="SplashTheme" parent="Theme.Material3.Light.NoActionBar">
+        <item name="android:windowBackground">@drawable/splash_background</item>
+        <item name="android:statusBarColor">@color/navy_blue</item>
+        <item name="android:navigationBarColor">@color/navy_blue</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
 </resources>

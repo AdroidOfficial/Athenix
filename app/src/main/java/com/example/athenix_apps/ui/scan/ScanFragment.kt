@@ -6,7 +6,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
 import android.util.Log
@@ -25,6 +24,7 @@ import com.example.athenix_apps.databinding.FragmentScanBinding
 import com.example.athenix_apps.scan.DocumentScannerHelper
 import com.example.athenix_apps.scan.ImageProcessor
 import java.io.File
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class ScanFragment : Fragment() {
@@ -58,12 +58,38 @@ class ScanFragment : Fragment() {
 
         // Check if image already selected from gallery (via ViewModel)
         if (viewModel.selectedUri.value != null) {
-            // Image already chosen from gallery, go directly to EditFragment
-            viewModel.onContinueFromPicker()
-            findNavController().navigate(R.id.action_scanFragment_to_editFragment)
+            // Image already chosen from gallery, show scanning animation then process
+            showScanningAndProcess()
         } else {
             // No image yet, launch camera
             openCamera()
+        }
+    }
+
+    private fun showScanningAndProcess() {
+        // Show scanning overlay
+        binding.scanningOverlay.visibility = View.VISIBLE
+        binding.cameraPreviewContainer.visibility = View.GONE
+        
+        // Process image immediately, then wait for completion
+        val uri = viewModel.selectedUri.value
+        uri?.let {
+            viewModel.onImageChosen(it)
+            viewModel.onContinueFromPicker()
+            
+            // Wait for image processing to complete, then navigate
+            lifecycleScope.launch {
+                // Wait minimum 1.5s for scanning animation feel
+                delay(1500)
+                
+                // Wait for processing to complete
+                viewModel.imageProcessingComplete.collect { complete ->
+                    if (complete) {
+                        binding.scanningOverlay.visibility = View.GONE
+                        findNavController().navigate(R.id.action_scanFragment_to_editFragment)
+                    }
+                }
+            }
         }
     }
 
@@ -133,9 +159,8 @@ class ScanFragment : Fragment() {
                 if (file != null && file.exists() && file.length() > 0) {
                     Log.d(TAG, "Photo captured: ${file.length()} bytes")
                     photoUri?.let {
-                        viewModel.onImageChosen(it)
-                        viewModel.onContinueFromPicker()
-                        findNavController().navigate(R.id.action_scanFragment_to_editFragment)
+                        // Show scanning animation then process
+                        showScanningAndProcess()
                     }
                 } else {
                     Log.e(TAG, "Photo file missing or empty: ${file?.absolutePath}")

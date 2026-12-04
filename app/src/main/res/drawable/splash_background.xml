@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Background warna navy -->
+    <item android:drawable="@color/navy_blue" />
+
+    <!-- Logo Athenix di tengah -->
+    <item android:drawable="@drawable/ic_launcher_foreground"
+        android:gravity="center"
+        android:width="120dp"
+        android:height="120dp" />
+
+    <!-- Loading circle di bawah logo -->
+    <item android:drawable="@drawable/loading_circle"
+        android:gravity="bottom|center_horizontal"
+        android:bottom="60dp"
+        android:width="36dp"
+        android:height="36dp" />
+</layer-list>

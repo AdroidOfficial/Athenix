@@ -30,7 +30,9 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
 class ScanViewModel(application: Application) : AndroidViewModel(application) {
@@ -60,7 +62,7 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
     private val _rotation = MutableStateFlow<Int>(0)
     val rotation = _rotation.asStateFlow()
 
-    private val _filter = MutableStateFlow<ScanFilter>(ScanFilter.GRAYSCALE)
+    private val _filter = MutableStateFlow<ScanFilter>(ScanFilter.HITAM_PUTIH)
     val filter = _filter.asStateFlow()
 
     private val _brightness = MutableStateFlow<Float>(1.0f)
@@ -71,6 +73,9 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _showOriginal = MutableStateFlow<Boolean>(false)
     val showOriginal = _showOriginal.asStateFlow()
+
+    private val _imageProcessingComplete = MutableStateFlow<Boolean>(false)
+    val imageProcessingComplete = _imageProcessingComplete.asStateFlow()
 
     private val _processedPreview = MutableStateFlow<Bitmap?>(null)
     val processedPreview = _processedPreview.asStateFlow()
@@ -103,7 +108,7 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
     fun onImageChosen(uri: Uri) {
         _selectedUri.value = uri
         _rotation.value = 0
-        _filter.value = ScanFilter.GRAYSCALE
+        _filter.value = ScanFilter.HITAM_PUTIH
         _brightness.value = 1.0f
         _contrast.value = 1.0f
         _showOriginal.value = false
@@ -152,8 +157,12 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
                     PointF(inset, h - inset)
                 )
                 _corners.value = corners
+                
+                // Signal that image processing is complete
+                _imageProcessingComplete.value = true
             } catch (e: Exception) {
                 _previewBitmap.value = null
+                _imageProcessingComplete.value = true // Still signal completion even on error
             }
         }
     }
@@ -241,13 +250,77 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
         val showOriginal: Boolean = false
     )
 
+    // Cache for flatten+rotate result to avoid recomputation on filter changes
+    private data class BaseKey(
+        val bitmap: Bitmap,
+        val corners: List<PointF>,
+        val rotation: Int
+    ) {
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (other !is BaseKey) return false
+            // Compare by identity and content properties
+            if (bitmap !== other.bitmap) return false
+            if (rotation != other.rotation) return false
+            if (corners.size != other.corners.size) return false
+            for (i in corners.indices) {
+                if (corners[i].x != other.corners[i].x || corners[i].y != other.corners[i].y) return false
+            }
+            return true
+        }
+
+        override fun hashCode(): Int {
+            var result = System.identityHashCode(bitmap)
+            result = 31 * result + rotation
+            for (corner in corners) {
+                result = 31 * result + corner.x.hashCode() + corner.y.hashCode()
+            }
+            return result
+        }
+    }
+
+    private val baseCacheMutex = Mutex()
+    private var baseCache: BaseKey? = null
+    private var baseCachedBitmap: Bitmap? = null
+    private val requestId = AtomicInteger(0)
+
     private fun generatePreview(params: PreviewParams) {
+        // Skip processing entirely when showing original - just use previewBitmap directly
+        if (params.showOriginal) {
+            return
+        }
+
+        val currentRequestId = requestId.incrementAndGet()
+        val currentBaseKey = BaseKey(params.bitmap!!, params.corners, params.rotation)
+
         viewModelScope.launch(Dispatchers.Default) {
+            var baseBitmap: Bitmap? = null
+            var needCompute = false
+
+            baseCacheMutex.lock()
             try {
+                // If base key changed, cancel previous work by updating baseCache
+                if (baseCache != currentBaseKey) {
+                    baseCache = currentBaseKey
+                    baseCachedBitmap?.recycle()
+                    baseCachedBitmap = null
+                }
+
+                if (baseCachedBitmap != null) {
+                    baseBitmap = baseCachedBitmap
+                } else {
+                    needCompute = true
+                }
+            } finally {
+                baseCacheMutex.unlock()
+            }
+
+            // Compute flatten + rotate outside lock (suspend functions)
+            if (needCompute) {
                 var workingBitmap = params.bitmap!!
 
                 // Apply perspective correction FIRST (before rotation)
-                if (!params.showOriginal && params.corners.size == 4) {
+                if (params.corners.size == 4) {
                     workingBitmap = ImageProcessor.flattenDocument(workingBitmap, params.corners)
                 }
 
@@ -256,19 +329,41 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
                     workingBitmap = ImageProcessor.rotate(workingBitmap, params.rotation)
                 }
 
-                // Apply filter with fastMode for live preview (full quality on export)
-                if (!params.showOriginal) {
-                    workingBitmap = ImageProcessor.applyFilter(workingBitmap, params.filter, params.brightness, params.contrast, fastMode = true)
-                } else {
-                    // For original view, just apply brightness/contrast
-                    workingBitmap = ImageProcessor.applyFilter(workingBitmap, ScanFilter.ASLI, params.brightness, params.contrast, fastMode = true)
+                baseCacheMutex.lock()
+                try {
+                    baseCachedBitmap = workingBitmap
+                    baseBitmap = workingBitmap
+                } finally {
+                    baseCacheMutex.unlock()
+                }
+            }
+
+            // Check if a newer request has superseded this one
+            if (requestId.get() != currentRequestId) {
+                return@launch
+            }
+
+            // baseBitmap should not be null here
+            val finalBaseBitmap = baseBitmap!!
+            
+            try {
+                // Apply filter on the cached base bitmap
+                val processedBitmap = ImageProcessor.applyFilter(
+                    finalBaseBitmap, params.filter, params.brightness, params.contrast, fastMode = true
+                )
+
+                // Check again if still the latest request
+                if (requestId.get() != currentRequestId) {
+                    if (processedBitmap !== finalBaseBitmap) processedBitmap.recycle()
+                    return@launch
                 }
 
-                val old = _processedPreview.value
-                _processedPreview.value = workingBitmap
-                old?.recycle()
+                _processedPreview.value = processedBitmap
+                // DO NOT recycle old processedPreview - let GC handle it to avoid ImageView crash
             } catch (e: Exception) {
-                _processedPreview.value = params.bitmap
+                if (requestId.get() == currentRequestId) {
+                    _processedPreview.value = params.bitmap
+                }
             }
         }
     }
@@ -393,7 +488,7 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
         _corners.value = emptyList()
         _detectedCorners.value = null
         _rotation.value = 0
-        _filter.value = ScanFilter.GRAYSCALE
+        _filter.value = ScanFilter.HITAM_PUTIH
         _brightness.value = 1.0f
         _contrast.value = 1.0f
         _showOriginal.value = false
