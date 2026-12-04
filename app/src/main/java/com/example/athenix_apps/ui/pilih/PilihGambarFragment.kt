@@ -50,14 +50,7 @@ class PilihGambarFragment : Fragment() {
             result.data?.data?.let { uri ->
                 viewModel.onImageChosen(uri)
                 viewModel.onContinueFromPicker()
-                // Wait for image processing to complete before navigating
-                lifecycleScope.launch {
-                    viewModel.imageProcessingComplete.collect { completed ->
-                        if (completed && viewModel.previewBitmap.value != null) {
-                            findNavController().navigate(R.id.action_pilihGambarFragment_to_editFragment)
-                        }
-                    }
-                }
+                findNavController().navigate(R.id.action_pilihGambarFragment_to_editFragment)
             }
         }
     }
@@ -92,14 +85,7 @@ class PilihGambarFragment : Fragment() {
             photoAdapter.currentSelectedUri?.let { uri ->
                 viewModel.onImageChosen(uri)
                 viewModel.onContinueFromPicker()
-                // Wait for image processing to complete before navigating
-                lifecycleScope.launch {
-                    viewModel.imageProcessingComplete.collect { completed ->
-                        if (completed && viewModel.previewBitmap.value != null) {
-                            findNavController().navigate(R.id.action_pilihGambarFragment_to_editFragment)
-                        }
-                    }
-                }
+                findNavController().navigate(R.id.action_pilihGambarFragment_to_editFragment)
             }
         }
 

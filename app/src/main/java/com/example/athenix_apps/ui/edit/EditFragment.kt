@@ -126,7 +126,11 @@ class EditFragment : Fragment() {
             combine(viewModel.processedPreview, viewModel.previewBitmap, viewModel.showOriginal) { processed, preview, showOrig ->
                 Triple(processed, preview, showOrig)
             }.collect { (processed, preview, showOrig) ->
-                val bitmap = if (showOrig) preview else processed
+                val bitmap = if (showOrig) {
+                    preview
+                } else {
+                    processed ?: preview
+                }
                 if (bitmap != null) {
                     binding.ivPreview.setImageBitmap(bitmap)
                 }
