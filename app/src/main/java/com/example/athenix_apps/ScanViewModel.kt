@@ -258,9 +258,6 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private val baseCacheMutex = Mutex()
-    private var baseCache: BaseKey? = null
-    private var baseCachedBitmap: Bitmap? = null
     private val requestId = AtomicInteger(0)
 
     private fun generatePreview(params: PreviewParams) {
@@ -270,60 +267,29 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         val currentRequestId = requestId.incrementAndGet()
-        val currentBaseKey = BaseKey(params.bitmap!!, params.corners, params.rotation)
 
         viewModelScope.launch(Dispatchers.Default) {
-            var baseBitmap: Bitmap? = null
-            var needCompute = false
+            // Compute flatten + rotate (always compute fresh to avoid recycled bitmap crash)
+            var workingBitmap = params.bitmap!!.copy(Bitmap.Config.ARGB_8888, true)
 
-            baseCacheMutex.lock()
-            try {
-                // If base key changed, cancel previous work by updating baseCache
-                if (baseCache != currentBaseKey) {
-                    baseCache = currentBaseKey
-                    baseCachedBitmap?.recycle()
-                    baseCachedBitmap = null
-                }
-
-                if (baseCachedBitmap != null) {
-                    baseBitmap = baseCachedBitmap
-                } else {
-                    needCompute = true
-                }
-            } finally {
-                baseCacheMutex.unlock()
+            // Apply perspective correction FIRST (before rotation)
+            if (params.corners.size == 4) {
+                workingBitmap = ImageProcessor.flattenDocument(workingBitmap, params.corners)
             }
 
-            // Compute flatten + rotate outside lock (suspend functions)
-            if (needCompute) {
-                var workingBitmap = params.bitmap!!
-
-                // Apply perspective correction FIRST (before rotation)
-                if (params.corners.size == 4) {
-                    workingBitmap = ImageProcessor.flattenDocument(workingBitmap, params.corners)
-                }
-
-                // Apply rotation
-                if (params.rotation != 0) {
-                    workingBitmap = ImageProcessor.rotate(workingBitmap, params.rotation)
-                }
-
-                baseCacheMutex.lock()
-                try {
-                    baseCachedBitmap = workingBitmap
-                    baseBitmap = workingBitmap
-                } finally {
-                    baseCacheMutex.unlock()
-                }
+            // Apply rotation
+            if (params.rotation != 0) {
+                workingBitmap = ImageProcessor.rotate(workingBitmap, params.rotation)
             }
 
             // Check if a newer request has superseded this one
             if (requestId.get() != currentRequestId) {
+                if (workingBitmap !== params.bitmap) workingBitmap.recycle()
                 return@launch
             }
 
             // baseBitmap should not be null here
-            val finalBaseBitmap = baseBitmap!!
+            val finalBaseBitmap = workingBitmap
             
             try {
                 // Apply filter on the cached base bitmap
