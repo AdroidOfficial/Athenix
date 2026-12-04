@@ -172,7 +172,7 @@
                     android:textSize="16sp"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
-                    app:icon="@drawable/ic_rotate_right"
+                    android:src="@drawable/ic_rotate_from_iconpack"
                     app:iconGravity="textStart"
                     app:iconPadding="12dp"
                     app:iconSize="24dp" />
@@ -188,7 +188,7 @@
                     android:textSize="16sp"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
-                    app:icon="@drawable/ic_crop"
+                    android:src="@drawable/ic_crop_from_iconpack"
                     app:iconGravity="textStart"
                     app:iconPadding="12dp"
                     app:iconSize="24dp" />
