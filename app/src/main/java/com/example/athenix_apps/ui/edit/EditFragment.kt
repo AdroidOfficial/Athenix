@@ -122,34 +122,18 @@ class EditFragment : Fragment() {
             }
         }
 
-        // Observe processedPreview first, fallback to previewBitmap
+        // Single render path: observe processedPreview + showOriginal together
         lifecycleScope.launch(Dispatchers.Main.immediate) {
-            viewModel.processedPreview.collect { processed ->
-                val bitmap = if (processed != null) processed else viewModel.previewBitmap.value
+            combine(viewModel.processedPreview, viewModel.previewBitmap, viewModel.showOriginal) { processed, preview, showOrig ->
+                Triple(processed, preview, showOrig)
+            }.collect { (processed, preview, showOrig) ->
+                val bitmap = if (showOrig) {
+                    preview
+                } else {
+                    processed ?: preview
+                }
                 if (bitmap != null) {
                     // Downscale for display to avoid OOM/ANR on low-RAM devices
-                    val maxDisplay = 800
-                    val displayBitmap = if (bitmap.width > maxDisplay || bitmap.height > maxDisplay) {
-                        val scale = maxDisplay.toFloat() / maxOf(bitmap.width, bitmap.height).toFloat()
-                        val matrix = Matrix().apply { postScale(scale, scale) }
-                        Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true) ?: bitmap
-                    } else {
-                        bitmap
-                    }
-                    binding.ivPreview.setImageBitmap(displayBitmap)
-                }
-            }
-        }
-
-        // Observe showOriginal to toggle between processed and raw preview
-        lifecycleScope.launch(Dispatchers.Main.immediate) {
-            viewModel.showOriginal.collect { showOrig ->
-                val bitmap = if (showOrig) {
-                    viewModel.previewBitmap.value
-                } else {
-                    viewModel.processedPreview.value ?: viewModel.previewBitmap.value
-                }
-                if (bitmap != null) {
                     val maxDisplay = 800
                     val displayBitmap = if (bitmap.width > maxDisplay || bitmap.height > maxDisplay) {
                         val scale = maxDisplay.toFloat() / maxOf(bitmap.width, bitmap.height).toFloat()

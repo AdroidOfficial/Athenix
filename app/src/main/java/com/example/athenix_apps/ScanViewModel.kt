@@ -195,7 +195,19 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
 
         val newJob = viewModelScope.launch(Dispatchers.Default) {
             delay(150)
-            // The preview pipeline will automatically pick up the new values
+            // Trigger preview regeneration with current values
+            val params = PreviewParams(
+                _previewBitmap.value,
+                _corners.value,
+                _rotation.value,
+                _filter.value,
+                _brightness.value,
+                _contrast.value,
+                _showOriginal.value
+            )
+            if (params.bitmap != null) {
+                generatePreview(params)
+            }
         }
         debounceJobRef.set(newJob)
     }
