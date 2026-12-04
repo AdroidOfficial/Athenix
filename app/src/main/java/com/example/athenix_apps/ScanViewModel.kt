@@ -209,7 +209,6 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private val previewPipeline = combined2
-        .distinctUntilChanged()
         .onEach { params ->
             if (params.bitmap != null) {
                 generatePreview(params)
