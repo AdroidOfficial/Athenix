@@ -115,54 +115,33 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
         _corners.value = emptyList()
         _detectedCorners.value = null
 
-        // Load preview bitmap (uncropped)
+        // Load preview bitmap (uncropped) - no OpenCV auto-crop here to avoid slow native processing
+        // that can cause app to be killed by system before navigation completes
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val displayName = ImageProcessor.queryDisplayName(getApplication(), uri)
                 _originalFileName.value = displayName
 
                 val bitmap = ImageProcessor.loadBitmap(getApplication(), uri, 1280)
-                
-                // Auto-crop document detection with corners
-                val result = DocumentScannerHelper.scanAndCropWithCorners(getApplication(), bitmap)
                 _previewBitmap.value = bitmap
-                
-                // Store detected corners for magnetic snapping
-                _detectedCorners.value = result.corners
 
-                // Init corners from detection if available, else inset default
+                // Default corners (inset from edges) - auto-crop done manually in EditFragment
                 val w = bitmap.width.toFloat()
                 val h = bitmap.height.toFloat()
                 val inset = 20f
-                val corners = result.corners?.let { detected ->
-                    if (detected.size == 4) {
-                        // Sort: TL, TR, BR, BL
-                        val sorted = detected.toMutableList()
-                        sorted.sortWith(compareBy<PointF> { it.y }.thenBy { it.x })
-                        val top = sorted.take(2).sortedBy { it.x }
-                        val bottom = sorted.drop(2).sortedByDescending { it.x }
-                        listOf(top[0], top[1], bottom[0], bottom[1])
-                    } else {
-                        listOf(
-                            PointF(inset, inset),
-                            PointF(w - inset, inset),
-                            PointF(w - inset, h - inset),
-                            PointF(inset, h - inset)
-                        )
-                    }
-                } ?: listOf(
+                _corners.value = listOf(
                     PointF(inset, inset),
                     PointF(w - inset, inset),
                     PointF(w - inset, h - inset),
                     PointF(inset, h - inset)
                 )
-                _corners.value = corners
-                
+                _detectedCorners.value = null
+
                 // Signal that image processing is complete
                 _imageProcessingComplete.value = true
             } catch (e: Exception) {
                 _previewBitmap.value = null
-                _imageProcessingComplete.value = true // Still signal completion even on error
+                _imageProcessingComplete.value = true
             }
         }
     }
