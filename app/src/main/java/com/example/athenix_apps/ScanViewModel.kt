@@ -160,6 +160,47 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setFilter(newFilter: ScanFilter) {
         _filter.value = newFilter
+        // Auto-set brightness & contrast based on selected filter
+        when (newFilter) {
+            ScanFilter.HITAM_PUTIH -> {
+                _brightness.value = 1.0f
+                _contrast.value = 1.4f
+            }
+            ScanFilter.GRAYSCALE -> {
+                _brightness.value = 1.0f
+                _contrast.value = 1.1f
+            }
+            ScanFilter.WARNA_TAJAM -> {
+                _brightness.value = 1.0f
+                _contrast.value = 1.2f
+            }
+            ScanFilter.MAGIC_COLOR -> {
+                _brightness.value = 1.05f
+                _contrast.value = 1.1f
+            }
+            ScanFilter.MAGIC_WEAK -> {
+                _brightness.value = 1.0f
+                _contrast.value = 1.0f
+            }
+            ScanFilter.BLACKBOARD -> {
+                _brightness.value = 0.9f
+                _contrast.value = 1.3f
+            }
+            ScanFilter.BLACKBOARD_REVERSE -> {
+                _brightness.value = 1.0f
+                _contrast.value = 1.2f
+            }
+            ScanFilter.ECONOMY -> {
+                _brightness.value = 1.0f
+                _contrast.value = 0.9f
+            }
+            ScanFilter.ASLI -> {
+                _brightness.value = 1.0f
+                _contrast.value = 1.0f
+            }
+        }
+        _brightness.value = _brightness.value
+        _contrast.value = _contrast.value
         debouncePreview()
     }
 

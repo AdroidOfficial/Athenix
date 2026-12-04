@@ -73,6 +73,13 @@
             app:exitAnim="@anim/fade_out"
             app:popEnterAnim="@anim/fade_in"
             app:popExitAnim="@anim/fade_out" />
+        <action
+            android:id="@+id/action_editFragment_to_cropFragment"
+            app:destination="@id/cropFragment"
+            app:enterAnim="@anim/fade_in"
+            app:exitAnim="@anim/fade_out"
+            app:popEnterAnim="@anim/fade_in"
+            app:popExitAnim="@anim/fade_out" />
     </fragment>
 
     <fragment
@@ -122,6 +129,20 @@
         <action
             android:id="@+id/action_riwayatFragment_to_pilihGambarFragment"
             app:destination="@id/pilihGambarFragment"
+            app:enterAnim="@anim/fade_in"
+            app:exitAnim="@anim/fade_out"
+            app:popEnterAnim="@anim/fade_in"
+            app:popExitAnim="@anim/fade_out" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/cropFragment"
+        android:name="com.example.athenix_apps.ui.crop.CropFragment"
+        android:label="Potong Dokumen"
+        tools:layout="@layout/fragment_crop">
+        <action
+            android:id="@+id/action_cropFragment_to_editFragment"
+            app:destination="@id/editFragment"
             app:enterAnim="@anim/fade_in"
             app:exitAnim="@anim/fade_out"
             app:popEnterAnim="@anim/fade_in"

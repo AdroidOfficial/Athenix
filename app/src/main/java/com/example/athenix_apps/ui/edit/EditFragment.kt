@@ -192,61 +192,8 @@ class EditFragment : Fragment() {
         }
 
         binding.btnCrop.setOnClickListener {
-            isCropMode = !isCropMode
-            binding.cropOverlay.visibility = if (isCropMode) View.VISIBLE else View.GONE
-            
-            // Visual feedback for crop mode
-            if (isCropMode) {
-                binding.btnCrop.setText("Selesai Potong")
-                binding.btnCrop.setIconResource(R.drawable.ic_check)
-                binding.btnCrop.setBackgroundTintList(
-                    androidx.core.content.ContextCompat.getColorStateList(requireContext(), R.color.fresh_teal)
-                )
-                binding.btnCrop.setTextColor(androidx.core.content.ContextCompat.getColor(requireContext(), R.color.white))
-                
-                // Enter crop mode: show raw preview bitmap, init corners from detected or default
-                viewModel.setShowOriginal(true)
-                viewModel.previewBitmap.value?.let { bitmap ->
-                    val w = bitmap.width.toFloat()
-                    val h = bitmap.height.toFloat()
-                    val inset = 20f
-                    val corners = viewModel.detectedCorners.value?.let { detected ->
-                        if (detected.size == 4) {
-                            val sorted = detected.toMutableList()
-                            sorted.sortWith(compareBy<android.graphics.PointF> { it.y }.thenBy { it.x })
-                            val top = sorted.take(2).sortedBy { it.x }
-                            val bottom = sorted.drop(2).sortedByDescending { it.x }
-                            listOf(top[0], top[1], bottom[0], bottom[1])
-                        } else {
-                            listOf(
-                                android.graphics.PointF(inset, inset),
-                                android.graphics.PointF(w - inset, inset),
-                                android.graphics.PointF(w - inset, h - inset),
-                                android.graphics.PointF(inset, h - inset)
-                            )
-                        }
-                    } ?: listOf(
-                        android.graphics.PointF(inset, inset),
-                        android.graphics.PointF(w - inset, inset),
-                        android.graphics.PointF(w - inset, h - inset),
-                        android.graphics.PointF(inset, h - inset)
-                    )
-                    viewModel.updateCorners(corners)
-                }
-                
-                android.widget.Toast.makeText(requireContext(), "Geser sudut untuk mengatur crop", android.widget.Toast.LENGTH_SHORT).show()
-            } else {
-                binding.btnCrop.setText("Potong")
-                binding.btnCrop.setIconResource(R.drawable.ic_crop)
-                binding.btnCrop.setBackgroundTintList(
-                    androidx.core.content.ContextCompat.getColorStateList(requireContext(), R.color.blue_600)
-                )
-                binding.btnCrop.setTextColor(androidx.core.content.ContextCompat.getColor(requireContext(), R.color.white))
-                
-                // Exit crop mode: back to filtered view
-                viewModel.setShowOriginal(false)
-                android.widget.Toast.makeText(requireContext(), "Crop diterapkan", android.widget.Toast.LENGTH_SHORT).show()
-            }
+            // Navigate to fullscreen crop screen
+            findNavController().navigate(R.id.action_editFragment_to_cropFragment)
         }
 
         // Filter RecyclerView (CamScanner style with preview thumbnails)
