@@ -20,6 +20,7 @@ import com.example.athenix_apps.databinding.FragmentEditBinding
 import com.example.athenix_apps.scan.ScanFilter
 import com.example.athenix_apps.ui.edit.FilterAdapter
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
@@ -122,7 +123,7 @@ class EditFragment : Fragment() {
         }
 
         // Single render path: observe processedPreview and previewBitmap, pick based on showOriginal
-        lifecycleScope.launch {
+        lifecycleScope.launch(Dispatchers.Main.immediate) {
             combine(viewModel.processedPreview, viewModel.previewBitmap, viewModel.showOriginal) { processed, preview, showOrig ->
                 Triple(processed, preview, showOrig)
             }.collect { (processed, preview, showOrig) ->
@@ -132,7 +133,16 @@ class EditFragment : Fragment() {
                     processed ?: preview
                 }
                 if (bitmap != null) {
-                    binding.ivPreview.setImageBitmap(bitmap)
+                    // Downscale for display to avoid OOM/ANR on low-RAM devices
+                    val maxDisplay = 800
+                    val displayBitmap = if (bitmap.width > maxDisplay || bitmap.height > maxDisplay) {
+                        val scale = maxDisplay.toFloat() / maxOf(bitmap.width, bitmap.height).toFloat()
+                        val matrix = Matrix().apply { postScale(scale, scale) }
+                        Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true) ?: bitmap
+                    } else {
+                        bitmap
+                    }
+                    binding.ivPreview.setImageBitmap(displayBitmap)
                 }
             }
         }
