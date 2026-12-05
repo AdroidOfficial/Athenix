@@ -82,7 +82,11 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
 
     sealed interface ExportState {
         data object Idle : ExportState
-        data object Loading : ExportState
+        data class Loading(
+            val step: Int = 0,
+            val totalSteps: Int = 6,
+            val message: String = "Memproses..."
+        ) : ExportState
         data class Success(
             val pdfUri: Uri,
             val pdfFileName: String,
@@ -367,7 +371,7 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun exportPdf() {
-        _exportState.value = ExportState.Loading
+        _exportState.value = ExportState.Loading(step = 0, message = "Menyiapkan...")
 
         viewModelScope.launch(Dispatchers.IO) {
             try {
@@ -381,7 +385,8 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
                 val contrast = _contrast.value
                 val showOriginal = _showOriginal.value
 
-                // Load full resolution bitmap (1600px max side for performance)
+                // Step 1: Load full resolution bitmap
+                _exportState.value = ExportState.Loading(step = 1, message = "Memuat gambar...")
                 val fullBitmap = ImageProcessor.loadBitmap(getApplication(), _selectedUri.value!!, 1600)
 
                 // Scale corners from preview (1280) to full (1600) bitmap space
@@ -391,37 +396,37 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
 
                 var processedBitmap = fullBitmap
 
-                // Apply perspective correction FIRST (before rotation)
+                // Step 2: Perspective correction
+                _exportState.value = ExportState.Loading(step = 2, message = "Koreksi perspektif...")
                 if (!showOriginal && exportCorners.size == 4) {
                     processedBitmap = ImageProcessor.flattenDocument(processedBitmap, exportCorners)
                 }
 
-                // Apply rotation
+                // Step 3: Rotation
+                _exportState.value = ExportState.Loading(step = 3, message = "Menerapkan rotasi...")
                 if (rotation != 0) {
                     processedBitmap = ImageProcessor.rotate(processedBitmap, rotation)
                 }
 
-                // Apply filter (full quality for export - fastMode = false)
+                // Step 4: Apply filter
+                _exportState.value = ExportState.Loading(step = 4, message = "Terapkan filter...")
                 if (!showOriginal) {
                     processedBitmap = ImageProcessor.applyFilter(processedBitmap, filter, brightness, contrast, fastMode = false)
                 } else {
                     processedBitmap = ImageProcessor.applyFilter(processedBitmap, ScanFilter.ASLI, brightness, contrast, fastMode = false)
                 }
 
-                // Generate PDF file name
+                // Step 5: Generate PDF
+                _exportState.value = ExportState.Loading(step = 5, message = "Membuat PDF...")
                 val pdfFileName = PdfExporter.generateFileName()
                 _pdfFileName.value = pdfFileName
-
-                // Export PDF
                 val pdfUri = PdfExporter.export(getApplication(), processedBitmap, pdfFileName)
 
-                // Create page preview for result screen
+                // Step 6: Save to history
+                _exportState.value = ExportState.Loading(step = 6, message = "Menyimpan ke riwayat...")
                 val pagePreview = ImageProcessor.makeThumbnail(processedBitmap, 300)
-
-                // Save thumbnail for history
                 val thumbnailPath = ImageProcessor.saveThumbnail(getApplication(), pagePreview)
 
-                // Save to history
                 val historyEntity = HistoryEntity(
                     originalFileName = _originalFileName.value,
                     accessedAt = _accessedAt.value,
@@ -436,7 +441,6 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
                     processedBitmap.recycle()
                 }
                 fullBitmap.recycle()
-                // pagePreview kept for ExportState.Success, not recycled here
 
                 _exportState.value = ExportState.Success(pdfUri, pdfFileName, pagePreview)
             } catch (e: Exception) {

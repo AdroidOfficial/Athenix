@@ -6,6 +6,7 @@
     android:layout_height="match_parent"
     android:background="@color/slate_50">
 
+    <!-- Step Indicator Header -->
     <com.example.athenix_apps.ui.view.StepIndicatorView
         android:id="@+id/stepIndicator"
         android:layout_width="0dp"
@@ -17,55 +18,179 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
-    <!-- Loading Container -->
-    <FrameLayout
-        android:id="@+id/loadingContainer"
+    <!-- Main Content Scroll -->
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/scrollContent"
         android:layout_width="0dp"
         android:layout_height="0dp"
-        android:layout_marginTop="32dp"
+        android:layout_marginTop="16dp"
+        android:fillViewport="true"
+        android:clipToPadding="false"
+        android:paddingBottom="32dp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/stepIndicator">
 
-        <FrameLayout
-            android:layout_width="160dp"
-            android:layout_height="160dp"
-            android:layout_gravity="center">
-
-            <ImageView
-                android:id="@+id/ivThumbnail"
-                android:layout_width="160dp"
-                android:layout_height="160dp"
-                android:layout_gravity="center"
-                android:scaleType="centerCrop"
-                android:background="@color/navy_deep"
-                android:layout_margin="1dp"
-                tools:src="@drawable/ic_image" />
-
-            <com.example.athenix_apps.ui.view.ScanLineView
-                android:id="@+id/scanLine"
-                android:layout_width="160dp"
-                android:layout_height="160dp"
-                android:layout_gravity="center"
-                app:animate="true" />
-
-        </FrameLayout>
-
-        <TextView
-            android:id="@+id/tvLoading"
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_gravity="center|bottom"
-            android:layout_marginBottom="64dp"
-            android:text="@string/proses_loading"
-            android:textAppearance="?attr/textAppearanceBodyLarge"
-            android:textColor="?attr/colorOnSurface"
-            tools:text="Sedang mengubah gambar menjadi PDF..." />
+            android:orientation="vertical"
+            android:paddingHorizontal="24dp"
+            android:gravity="center_horizontal">
 
-    </FrameLayout>
+            <!-- Thumbnail Preview Card -->
+            <androidx.cardview.widget.CardView
+                android:id="@+id/cardThumbnail"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="24dp"
+                app:cardCornerRadius="12dp"
+                app:cardElevation="0dp"
+                app:cardBackgroundColor="@color/white"
+                app:strokeColor="@color/slate_200"
+                app:strokeWidth="1dp">
 
-    <!-- Error Container -->
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content">
+
+                    <ImageView
+                        android:id="@+id/ivProcessPreview"
+                        android:layout_width="match_parent"
+                        android:layout_height="200dp"
+                        android:scaleType="centerCrop"
+                        android:background="@color/slate_100"
+                        tools:src="@drawable/ic_image" />
+
+                    <!-- Overlay with scan line animation -->
+                    <com.example.athenix_apps.ui.view.ScanLineView
+                        android:id="@+id/scanLine"
+                        android:layout_width="match_parent"
+                        android:layout_height="200dp"
+                        android:layout_gravity="center"
+                        app:animate="true" />
+
+                </FrameLayout>
+
+            </androidx.cardview.widget.CardView>
+
+            <!-- Progress Steps -->
+            <LinearLayout
+                android:id="@+id/stepsContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:layout_marginBottom="24dp">
+
+                <!-- Step 1 -->
+                <include
+                    android:id="@+id/step1"
+                    layout="@layout/item_process_step"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" />
+
+                <!-- Step 2 -->
+                <include
+                    android:id="@+id/step2"
+                    layout="@layout/item_process_step"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" />
+
+                <!-- Step 3 -->
+                <include
+                    android:id="@+id/step3"
+                    layout="@layout/item_process_step"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" />
+
+                <!-- Step 4 -->
+                <include
+                    android:id="@+id/step4"
+                    layout="@layout/item_process_step"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" />
+
+                <!-- Step 5 -->
+                <include
+                    android:id="@+id/step5"
+                    layout="@layout/item_process_step"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" />
+
+                <!-- Step 6 -->
+                <include
+                    android:id="@+id/step6"
+                    layout="@layout/item_process_step"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" />
+
+            </LinearLayout>
+
+            <!-- Overall Progress Bar -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:layout_marginBottom="16dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:layout_marginBottom="8dp">
+
+                    <TextView
+                        android:id="@+id/tvProgressLabel"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/proses_loading"
+                        android:textAppearance="@style/TextAppearance.Athenix.BodyMedium"
+                        android:textColor="?attr/colorOnSurface" />
+
+                    <TextView
+                        android:id="@+id/tvProgressPercent"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="0%"
+                        android:textAppearance="@style/TextAppearance.Athenix.BodyMedium"
+                        android:textColor="@color/blue_600"
+                        android:textStyle="bold"
+                        android:layout_marginStart="12dp" />
+
+                </LinearLayout>
+
+                <ProgressBar
+                    android:id="@+id/progressBarOverall"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="8dp"
+                    android:progress="0"
+                    android:max="100"
+                    android:progressTint="@color/blue_600"
+                    android:progressBackgroundTint="@color/slate_200" />
+
+            </LinearLayout>
+
+            <!-- Status Message -->
+            <TextView
+                android:id="@+id/tvStatusMessage"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:text="@string/proses_loading"
+                android:textAppearance="@style/TextAppearance.Athenix.BodyMedium"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:layout_marginBottom="24dp"
+                tools:text="Memuat gambar..." />
+
+        </LinearLayout>
+
+    </androidx.core.widget.NestedScrollView>
+
+    <!-- Error Container (shown on error) -->
     <LinearLayout
         android:id="@+id/errorContainer"
         android:layout_width="0dp"

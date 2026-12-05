@@ -43,6 +43,20 @@
         <item name="android:lineSpacingExtra">4sp</item>
     </style>
 
+    <style name="TextAppearance.Athenix.LabelMedium" parent="TextAppearance.Material3.LabelMedium">
+        <item name="android:textSize">12sp</item>
+        <item name="android:fontFamily">@font/nunito_semibold</item>
+        <item name="android:textColor">@color/slate_900</item>
+        <item name="android:lineSpacingExtra">4sp</item>
+    </style>
+
+    <style name="TextAppearance.Athenix.BodySmall" parent="TextAppearance.Material3.BodySmall">
+        <item name="android:textSize">12sp</item>
+        <item name="android:fontFamily">@font/nunito_regular</item>
+        <item name="android:textColor">@color/slate_500</item>
+        <item name="android:lineSpacingExtra">4sp</item>
+    </style>
+
     <!-- Shape Appearances -->
     <style name="ShapeAppearance.Athenix.Small" parent="ShapeAppearance.Material3.SmallComponent">
         <item name="cornerFamily">rounded</item>
