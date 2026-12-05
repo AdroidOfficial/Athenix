@@ -157,10 +157,14 @@
     <!-- Segmented Switch: MaterialButtonToggleGroup -->
     <style name="Widget.Athenix.Segmented" parent="Widget.MaterialComponents.Button">
         <item name="cornerRadius">12dp</item>
-        <item name="backgroundTint">@color/white</item>
-        <item name="strokeColor">@color/slate_200</item>
+        <item name="backgroundTint">@color/segmented_bg_tint</item>
+        <item name="strokeColor">@color/segmented_stroke_tint</item>
         <item name="strokeWidth">1dp</item>
+        <item name="android:textColor">@color/segmented_text_tint</item>
         <item name="android:minHeight">48dp</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:fontFamily">@font/nunito_semibold</item>
     </style>
 
     <!-- Empty State Layout -->
