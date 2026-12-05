@@ -98,6 +98,43 @@ class ImageProcessorTest {
         assertTrue("speckle noise: $isolatedRatio", isolatedRatio < 0.01f)
     }
 
+    /** Counts fully transparent pixels and pixels darker than [darkBelow]. */
+    private fun flattenStats(bmp: Bitmap, darkBelow: Int = 200): Pair<Float, Float> {
+        val w = bmp.width
+        val h = bmp.height
+        val px = IntArray(w * h)
+        bmp.getPixels(px, 0, w, 0, 0, w, h)
+        var transparent = 0
+        var dark = 0
+        for (p in px) {
+            if (Color.alpha(p) < 255) transparent++
+            if (Color.red(p) < darkBelow) dark++
+        }
+        val total = px.size.toFloat()
+        return transparent / total to dark / total
+    }
+
+    @Test
+    fun flattenDocumentMapsCornersIntoBounds() = runBlocking {
+        val src = documentBitmap()
+        val corners = listOf(
+            android.graphics.PointF(20f, 20f),
+            android.graphics.PointF(780f, 20f),
+            android.graphics.PointF(780f, 980f),
+            android.graphics.PointF(20f, 980f)
+        )
+        val out = ImageProcessor.flattenDocument(src, corners)
+        val (transparentRatio, darkRatio) = flattenStats(out)
+        println("flatten: transparent=$transparentRatio dark=$darkRatio size=${out.width}x${out.height}")
+        assertTrue("out of bounds samples: $transparentRatio", transparentRatio < 0.001f)
+        assertTrue("no content in flattened output: $darkRatio", darkRatio > 0.005f)
+
+        val filtered = ImageProcessor.applyFilter(out, ScanFilter.HITAM_PUTIH, 1f, 1f, fastMode = true)
+        val (filteredTransparent, _) = flattenStats(filtered)
+        assertTrue("filter after flatten produced empty image", filtered.width > 0 && filtered.height > 0)
+        assertTrue("filter after flatten transparent: $filteredTransparent", filteredTransparent < 0.001f)
+    }
+
     @Test
     fun allFiltersFastModeDoNotCrash() = runBlocking {
         val src = documentBitmap()

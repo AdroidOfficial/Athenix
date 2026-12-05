@@ -227,9 +227,11 @@ object ImageProcessor {
             }
         }
 
+        // Rows are of the form [.., -xs] and the system solved is M * h = -u,
+        // so the augmented column holds -h. Negate it back.
         val h = FloatArray(9)
         for (i in 0 until 8) {
-            h[i] = A[i][8]
+            h[i] = -A[i][8]
         }
         h[8] = 1f
         return h
