@@ -160,6 +160,7 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setFilter(newFilter: ScanFilter) {
         _filter.value = newFilter
+        _showOriginal.value = false // Always show processed preview when filter changes
         // Auto-set brightness & contrast based on selected filter
         when (newFilter) {
             ScanFilter.HITAM_PUTIH -> {
