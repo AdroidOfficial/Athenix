@@ -99,17 +99,9 @@ class EditFragment : Fragment() {
                 when (checkedId) {
                     R.id.btnSegmentAsli -> {
                         viewModel.setShowOriginal(true)
-                        // Entering "Asli" view = crop mode
-                        isCropMode = true
-                        binding.cropOverlay.visibility = View.VISIBLE
                     }
                     R.id.btnSegmentHasil -> {
                         viewModel.setShowOriginal(false)
-                        // Exiting to "Hasil Scan" = exit crop mode
-                        if (isCropMode) {
-                            isCropMode = false
-                            binding.cropOverlay.visibility = View.GONE
-                        }
                     }
                 }
             }
