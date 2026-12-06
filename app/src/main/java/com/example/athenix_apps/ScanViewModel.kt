@@ -420,6 +420,7 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
                 _exportState.value = ExportState.Loading(step = 5, message = "Membuat PDF...")
                 val pdfFileName = PdfExporter.generateFileName()
                 _pdfFileName.value = pdfFileName
+
                 val pdfUri = PdfExporter.export(getApplication(), processedBitmap, pdfFileName)
 
                 // Step 6: Save to history
@@ -453,6 +454,7 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
     }
+
 
     fun renamePdf(newName: String) {
         val sanitized = PdfExporter.sanitizeFileName(newName)

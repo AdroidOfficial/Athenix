@@ -52,7 +52,7 @@ class HasilFragment : Fragment() {
         requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, callback)
 
         // Observe export state
-        lifecycleScope.launch {
+        viewLifecycleOwner.lifecycleScope.launch {
             viewModel.exportState.collect { state ->
                 if (state is ScanViewModel.ExportState.Success) {
                     // Update UI with success data

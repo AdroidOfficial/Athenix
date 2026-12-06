@@ -624,43 +624,9 @@ object ImageProcessor {
         return outBitmap
     }
 
-    /** Enhanced B&W: Sauvola adaptive threshold + shadow removal + text cleanup */
+    /** Enhanced B&W: same Sauvola path as preview, at full resolution. */
     private fun applyBlackWhiteEnhanced(bitmap: Bitmap, brightness: Float, contrast: Float): Bitmap {
-        val w = bitmap.width
-        val h = bitmap.height
-        val pixels = IntArray(w * h)
-        bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
-
-        val gray = ByteArray(w * h)
-        val c = contrast
-        val b = (brightness - 1f) * 255
-
-        for (i in pixels.indices) {
-            val p = pixels[i]
-            val r = (p shr 16 and 0xFF).toFloat()
-            val g = (p shr 8 and 0xFF).toFloat()
-            val bl = (p and 0xFF).toFloat()
-            var gval = (0.2126f * r + 0.7152f * g + 0.0722f * bl) * c + b
-            gval = max(0f, min(255f, gval))
-            gray[i] = gval.toInt().toByte()
-        }
-
-        // Remove shadows first
-        val noShadow = removeShadowsAndHighlights(gray, w, h)
-        
-        // Adaptive background normalization
-        val normalized = estimateBackgroundAndNormalizeAdaptive(noShadow, w, h)
-        
-        // Sauvola adaptive threshold (handles uneven lighting)
-        val bw = sauvolaThreshold(normalized, w, h, contrast, brightness)
-        
-        // Morphological cleanup: close (connect broken strokes) then open (remove noise)
-        val closed = morphClose(bw, w, h, 1)
-        val cleaned = morphOpen(closed, w, h, 1)
-
-        val bwBitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        bwBitmap.setPixels(cleaned, 0, w, 0, 0, w, h)
-        return bwBitmap
+        return applyBlackWhiteFast(bitmap, brightness, contrast)
     }
 
     /** Enhanced color: clean background + enhance saturation/contrast */
@@ -729,80 +695,14 @@ object ImageProcessor {
         return outBitmap
     }
 
-    /** Enhanced blackboard: white text on dark background */
+    /** Enhanced blackboard: same inverted high-contrast path as preview. */
     private fun applyBlackboardEnhanced(bitmap: Bitmap, brightness: Float, contrast: Float): Bitmap {
-        val w = bitmap.width
-        val h = bitmap.height
-        val pixels = IntArray(w * h)
-        bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
-
-        val gray = ByteArray(w * h)
-        val c = contrast
-        val b = (brightness - 1f) * 255
-
-        for (i in pixels.indices) {
-            val p = pixels[i]
-            val r = (p shr 16 and 0xFF).toFloat()
-            val g = (p shr 8 and 0xFF).toFloat()
-            val bl = (p and 0xFF).toFloat()
-            var gval = (0.2126f * r + 0.7152f * g + 0.0722f * bl) * c + b
-            gval = max(0f, min(255f, gval))
-            gray[i] = gval.toInt().toByte()
-        }
-
-        val noShadow = removeShadowsAndHighlights(gray, w, h)
-        val normalized = estimateBackgroundAndNormalizeAdaptive(noShadow, w, h)
-
-        // Invert for white-on-black
-        val inverted = ByteArray(w * h)
-        for (i in normalized.indices) {
-            inverted[i] = (255 - (normalized[i].toInt() and 0xFF)).toByte()
-        }
-
-        // Sauvola threshold on inverted
-        val bw = sauvolaThreshold(inverted, w, h, contrast, brightness)
-        // Morphological cleanup: close then open
-        val closed = morphClose(bw, w, h, 1)
-        val cleaned = morphOpen(closed, w, h, 1)
-
-        val bwBitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        bwBitmap.setPixels(cleaned, 0, w, 0, 0, w, h)
-        return bwBitmap
+        return applyBlackboardFast(bitmap, brightness, contrast)
     }
 
-    /** Enhanced blackboard reverse: black text on white from whiteboard */
+    /** Enhanced blackboard reverse: same Sauvola path as preview. */
     private fun applyBlackboardReverseEnhanced(bitmap: Bitmap, brightness: Float, contrast: Float): Bitmap {
-        val w = bitmap.width
-        val h = bitmap.height
-        val pixels = IntArray(w * h)
-        bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
-
-        val gray = ByteArray(w * h)
-        val c = contrast
-        val b = (brightness - 1f) * 255
-
-        for (i in pixels.indices) {
-            val p = pixels[i]
-            val r = (p shr 16 and 0xFF).toFloat()
-            val g = (p shr 8 and 0xFF).toFloat()
-            val bl = (p and 0xFF).toFloat()
-            var gval = (0.2126f * r + 0.7152f * g + 0.0722f * bl) * c + b
-            gval = max(0f, min(255f, gval))
-            gray[i] = gval.toInt().toByte()
-        }
-
-        val noShadow = removeShadowsAndHighlights(gray, w, h)
-        val normalized = estimateBackgroundAndNormalizeAdaptive(noShadow, w, h)
-        
-        // Sauvola threshold (not inverted)
-        val bw = sauvolaThreshold(normalized, w, h, contrast, brightness)
-        // Morphological cleanup: close then open
-        val closed = morphClose(bw, w, h, 1)
-        val cleaned = morphOpen(closed, w, h, 1)
-
-        val bwBitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        bwBitmap.setPixels(cleaned, 0, w, 0, 0, w, h)
-        return bwBitmap
+        return applyBlackboardReverseFast(bitmap, brightness, contrast)
     }
 
     // ===== Helper Methods for Enhanced Filters =====
@@ -991,43 +891,6 @@ object ImageProcessor {
             }
         }
         return eroded
-    }
-
-    private fun morphOpen(bw: IntArray, w: Int, h: Int, radius: Int): IntArray {
-        val white = 0xFFFFFFFF.toInt()
-        val black = 0xFF000000.toInt()
-        // Erode then dilate
-        val eroded = IntArray(w * h)
-        for (y in 0 until h) {
-            for (x in 0 until w) {
-                var allBlack = true
-                for (dy in -radius..radius) {
-                    for (dx in -radius..radius) {
-                        val ny = (y + dy).coerceIn(0, h - 1)
-                        val nx = (x + dx).coerceIn(0, w - 1)
-                        if (bw[ny * w + nx] == white) { allBlack = false; break }
-                    }
-                    if (!allBlack) break
-                }
-                eroded[y * w + x] = if (allBlack) black else white
-            }
-        }
-        val dilated = IntArray(w * h)
-        for (y in 0 until h) {
-            for (x in 0 until w) {
-                var hasBlack = false
-                for (dy in -radius..radius) {
-                    for (dx in -radius..radius) {
-                        val ny = (y + dy).coerceIn(0, h - 1)
-                        val nx = (x + dx).coerceIn(0, w - 1)
-                        if (eroded[ny * w + nx] == black) { hasBlack = true; break }
-                    }
-                    if (hasBlack) break
-                }
-                dilated[y * w + x] = if (hasBlack) black else white
-            }
-        }
-        return dilated
     }
 
     // ===== Fast Filter Implementations (for preview/thumbnails) =====

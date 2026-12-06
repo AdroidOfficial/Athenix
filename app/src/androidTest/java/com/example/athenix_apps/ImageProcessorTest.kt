@@ -4,10 +4,15 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.PointF
+import android.graphics.pdf.PdfRenderer
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.example.athenix_apps.scan.ImageProcessor
+import com.example.athenix_apps.scan.PdfExporter
 import com.example.athenix_apps.scan.ScanFilter
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -141,6 +146,60 @@ class ImageProcessorTest {
         for (filter in ScanFilter.values()) {
             val out = ImageProcessor.applyFilter(src, filter, 1f, 1f, fastMode = true)
             assertTrue("empty output for $filter", out.width > 0 && out.height > 0)
+        }
+    }
+
+    @Test
+    fun exportPipelineWritesVisiblePdfPage() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val src = documentBitmap()
+        val corners = listOf(
+            PointF(20f, 20f),
+            PointF(780f, 20f),
+            PointF(780f, 980f),
+            PointF(20f, 980f)
+        )
+
+        val flat = ImageProcessor.flattenDocument(src, corners)
+        val filtered = ImageProcessor.applyFilter(flat, ScanFilter.HITAM_PUTIH, 1f, 1f, fastMode = false)
+        val (filteredTransparent, filteredDark) = flattenStats(filtered)
+        println("export filter: transparent=$filteredTransparent dark=$filteredDark ${filtered.width}x${filtered.height}")
+        assertTrue("filtered bitmap transparent: $filteredTransparent", filteredTransparent < 0.001f)
+        assertTrue("filtered bitmap has no ink: $filteredDark", filteredDark > 0.005f)
+
+        val uri = PdfExporter.export(context, filtered, "athenix_test_${System.currentTimeMillis()}.pdf")
+        try {
+            val pfd = context.contentResolver.openFileDescriptor(uri, "r")
+                ?: throw AssertionError("PDF descriptor null for $uri")
+            val renderer = PdfRenderer(pfd)
+            try {
+                assertEquals("unexpected page count", 1, renderer.pageCount)
+                val page = renderer.openPage(0)
+                val rendered = Bitmap.createBitmap(page.width, page.height, Bitmap.Config.ARGB_8888)
+                try {
+                    page.render(rendered, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                } finally {
+                    page.close()
+                }
+
+                val px = IntArray(rendered.width * rendered.height)
+                rendered.getPixels(px, 0, rendered.width, 0, 0, rendered.width, rendered.height)
+                var dark = 0
+                var white = 0
+                for (p in px) {
+                    if (Color.red(p) < 200) dark++
+                    if (p == Color.WHITE) white++
+                }
+                val total = px.size.toFloat()
+                println("rendered PDF: dark=${dark / total} white=${white / total} ${rendered.width}x${rendered.height}")
+                assertTrue("PDF page is blank white", dark / total > 0.002f)
+                assertTrue("PDF page lost paper background", white / total > 0.3f)
+            } finally {
+                renderer.close()
+            }
+            pfd.close()
+        } finally {
+            context.contentResolver.delete(uri, null, null)
         }
     }
 }

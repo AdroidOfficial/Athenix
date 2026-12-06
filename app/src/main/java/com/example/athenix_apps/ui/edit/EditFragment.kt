@@ -108,14 +108,14 @@ class EditFragment : Fragment() {
         }
 
         // Observe showOriginal to update segmented switch
-        lifecycleScope.launch {
+        viewLifecycleOwner.lifecycleScope.launch {
             viewModel.showOriginal.collect { showOrig ->
                 binding.segmentedSwitch.check(if (showOrig) R.id.btnSegmentAsli else R.id.btnSegmentHasil)
             }
         }
 
         // Single render path: observe processedPreview + showOriginal together
-        lifecycleScope.launch(Dispatchers.Main.immediate) {
+        viewLifecycleOwner.lifecycleScope.launch(Dispatchers.Main.immediate) {
             combine(viewModel.processedPreview, viewModel.previewBitmap, viewModel.showOriginal) { processed, preview, showOrig ->
                 Triple(processed, preview, showOrig)
             }.collect { (processed, preview, showOrig) ->
@@ -144,7 +144,7 @@ class EditFragment : Fragment() {
         // We'll handle overlay visibility in btnCrop click
 
         // Observe corners for crop overlay - use 4-arg version with imageRect
-        lifecycleScope.launch {
+        viewLifecycleOwner.lifecycleScope.launch {
             combine(viewModel.corners, viewModel.previewBitmap) { corners, bitmap ->
                 Pair(corners, bitmap)
             }.collect { (corners, bitmap) ->
@@ -159,14 +159,14 @@ class EditFragment : Fragment() {
         }
 
         // Observe detected corners for magnetic snapping
-        lifecycleScope.launch {
+        viewLifecycleOwner.lifecycleScope.launch {
             viewModel.detectedCorners.collect { detectedCorners ->
                 binding.cropOverlay.setDetectedCorners(detectedCorners)
             }
         }
 
         // Observe preview bitmap for magnifying glass
-        lifecycleScope.launch {
+        viewLifecycleOwner.lifecycleScope.launch {
             viewModel.previewBitmap.collect { bitmap ->
                 binding.cropOverlay.setSourceBitmap(bitmap)
             }
@@ -210,7 +210,7 @@ class EditFragment : Fragment() {
             filterOverlayJob?.cancel()
             
             // Fallback: hide overlay after 1500ms max
-            filterOverlayJob = lifecycleScope.launch {
+            filterOverlayJob = viewLifecycleOwner.lifecycleScope.launch {
                 delay(1500)
                 if (binding.filterScanningOverlay.visibility == View.VISIBLE) {
                     binding.filterScanningOverlay.visibility = View.GONE
@@ -219,7 +219,7 @@ class EditFragment : Fragment() {
         }
         
         // Hide overlay when new processedPreview arrives (different from base, min 350ms visible)
-        lifecycleScope.launch {
+        viewLifecycleOwner.lifecycleScope.launch {
             viewModel.processedPreview.collect { processed ->
                 if (processed != null && filterOverlayBase !== processed && 
                     binding.filterScanningOverlay.visibility == View.VISIBLE) {
@@ -233,13 +233,13 @@ class EditFragment : Fragment() {
         }
 
         // Single collector for previewBitmap - handles both adapter creation and thumbnail regeneration
-        lifecycleScope.launch {
+        viewLifecycleOwner.lifecycleScope.launch {
             viewModel.previewBitmap.collect { bitmap ->
                 if (bitmap != null) {
                     val currentAdapter = filterAdapterRef.get()
                     if (currentAdapter == null) {
                         // First time bitmap is available - create adapter
-                        val adapter = FilterAdapter(lifecycleScope, bitmap) { filter ->
+                        val adapter = FilterAdapter(viewLifecycleOwner.lifecycleScope, bitmap) { filter ->
                             // Always exit original view when selecting a filter
                             if (viewModel.showOriginal.value) {
                                 viewModel.setShowOriginal(false)
@@ -252,7 +252,7 @@ class EditFragment : Fragment() {
                         filterAdapterRef.set(adapter)
                     } else {
                         // Recreate adapter with new source bitmap (after crop/rotate)
-                        val newAdapter = FilterAdapter(lifecycleScope, bitmap) { filter ->
+                        val newAdapter = FilterAdapter(viewLifecycleOwner.lifecycleScope, bitmap) { filter ->
                             if (viewModel.showOriginal.value) {
                                 viewModel.setShowOriginal(false)
                             }
@@ -268,14 +268,14 @@ class EditFragment : Fragment() {
         }
 
         // Update selected filter in adapter when ViewModel filter changes
-        lifecycleScope.launch {
+        viewLifecycleOwner.lifecycleScope.launch {
             viewModel.filter.collect { currentFilter ->
                 filterAdapterRef.get()?.updateSelectedFilter(currentFilter)
             }
         }
 
         // Brightness slider
-        lifecycleScope.launch {
+        viewLifecycleOwner.lifecycleScope.launch {
             viewModel.brightness.collect { value ->
                 binding.sliderBrightness.value = value
                 binding.tvBrightnessValue.text = "${(value * 100).toInt()}%"
@@ -287,7 +287,7 @@ class EditFragment : Fragment() {
         }
 
         // Contrast slider
-        lifecycleScope.launch {
+        viewLifecycleOwner.lifecycleScope.launch {
             viewModel.contrast.collect { value ->
                 binding.sliderContrast.value = value
                 binding.tvContrastValue.text = "${(value * 100).toInt()}%"
@@ -330,7 +330,7 @@ class EditFragment : Fragment() {
         }
 
         // Error state for null preview
-        lifecycleScope.launch {
+        viewLifecycleOwner.lifecycleScope.launch {
             viewModel.previewBitmap.collect { bitmap ->
                 if (bitmap == null) {
                     binding.previewContainer.visibility = View.GONE
