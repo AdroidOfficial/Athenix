@@ -34,8 +34,11 @@ class ScanLineView @JvmOverloads constructor(
 
     init {
         attrs?.let { a ->
-            context.obtainStyledAttributes(a, R.styleable.ScanLineView).use { ta ->
+            val ta = context.obtainStyledAttributes(a, R.styleable.ScanLineView)
+            try {
                 animate = ta.getBoolean(R.styleable.ScanLineView_animate, false)
+            } finally {
+                ta.recycle()
             }
         }
     }

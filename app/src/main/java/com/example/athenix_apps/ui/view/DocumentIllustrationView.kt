@@ -49,8 +49,11 @@ class DocumentIllustrationView @JvmOverloads constructor(
 
     init {
         attrs?.let { a ->
-            context.obtainStyledAttributes(a, R.styleable.DocumentIllustrationView).use { ta ->
+            val ta = context.obtainStyledAttributes(a, R.styleable.DocumentIllustrationView)
+            try {
                 showScanLine = ta.getBoolean(R.styleable.DocumentIllustrationView_showScanLine, false)
+            } finally {
+                ta.recycle()
             }
         }
     }

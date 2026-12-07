@@ -38,8 +38,11 @@ class StepIndicatorView @JvmOverloads constructor(
 
     init {
         attrs?.let { a ->
-            context.obtainStyledAttributes(a, R.styleable.StepIndicatorView).use { ta ->
+            val ta = context.obtainStyledAttributes(a, R.styleable.StepIndicatorView)
+            try {
                 currentStep = ta.getInteger(R.styleable.StepIndicatorView_current, 1)
+            } finally {
+                ta.recycle()
             }
         }
         updateText()
