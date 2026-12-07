@@ -3,6 +3,7 @@
 
     <!-- Beranda -->
     <string name="beranda_headline">Dari foto, Jadi Dokumen.</string>
+    <string name="beranda_step">1/3</string>
     <string name="beranda_button">Pilih Gambar dari Galeri</string>
     <string name="beranda_kamera">Buka Kamera</string>
     <string name="about_title">Tentang Pembuat</string>

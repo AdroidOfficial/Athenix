@@ -15,6 +15,9 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.navigation.fragment.findNavController
@@ -55,6 +58,7 @@ class RealtimeScanFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        setFullscreen(true)
         cameraExecutor = Executors.newSingleThreadExecutor()
 
         binding.btnCloseRealtime.setOnClickListener {
@@ -133,7 +137,22 @@ class RealtimeScanFragment : Fragment() {
         }
     }
 
+    /** Immersive fullscreen while realtime scanning; restored on exit. */
+    private fun setFullscreen(fullscreen: Boolean) {
+        val window = requireActivity().window
+        WindowCompat.setDecorFitsSystemWindows(window, !fullscreen)
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        if (fullscreen) {
+            controller.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            controller.show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
     override fun onDestroyView() {
+        setFullscreen(false)
         super.onDestroyView()
         if (::cameraExecutor.isInitialized) cameraExecutor.shutdown()
         _binding = null

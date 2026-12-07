@@ -27,9 +27,10 @@ class MainActivity : AppCompatActivity() {
 
         binding.bottomNav.setupWithNavController(navController)
 
-        // Show bottom nav only on Beranda, Scan, and Riwayat
+        // Bottom nav only on Beranda/Riwayat. Realtime scan is fullscreen
+        // (no bottom nav; exit via its X button).
         navController.addOnDestinationChangedListener { _, destination, _ ->
-            binding.bottomNav.visibility = if (destination.id == R.id.berandaFragment || destination.id == R.id.scanFragment || destination.id == R.id.realtimeScanFragment || destination.id == R.id.riwayatFragment) View.VISIBLE else View.GONE
+            binding.bottomNav.visibility = if (destination.id == R.id.berandaFragment || destination.id == R.id.scanFragment || destination.id == R.id.riwayatFragment) View.VISIBLE else View.GONE
         }
     }
 
