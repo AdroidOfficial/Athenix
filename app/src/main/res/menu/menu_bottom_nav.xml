@@ -7,7 +7,7 @@
         android:title="@string/beranda_bottom_nav" />
 
     <item
-        android:id="@+id/scanFragment"
+        android:id="@+id/realtimeScanFragment"
         android:icon="@drawable/ic_nav_scan"
         android:title="@string/scan_bottom_nav" />
 

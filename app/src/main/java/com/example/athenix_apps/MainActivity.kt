@@ -29,7 +29,7 @@ class MainActivity : AppCompatActivity() {
 
         // Show bottom nav only on Beranda, Scan, and Riwayat
         navController.addOnDestinationChangedListener { _, destination, _ ->
-            binding.bottomNav.visibility = if (destination.id == R.id.berandaFragment || destination.id == R.id.scanFragment || destination.id == R.id.riwayatFragment) View.VISIBLE else View.GONE
+            binding.bottomNav.visibility = if (destination.id == R.id.berandaFragment || destination.id == R.id.scanFragment || destination.id == R.id.realtimeScanFragment || destination.id == R.id.riwayatFragment) View.VISIBLE else View.GONE
         }
     }
 

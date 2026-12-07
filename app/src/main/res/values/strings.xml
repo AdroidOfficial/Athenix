@@ -2,9 +2,18 @@
     <string name="app_name">Athenix</string>
 
     <!-- Beranda -->
-    <string name="beranda_headline">Ubah foto dokumen jadi hasil scan</string>
+    <string name="beranda_headline">Dari foto, Jadi Dokumen.</string>
     <string name="beranda_button">Pilih Gambar dari Galeri</string>
     <string name="beranda_kamera">Buka Kamera</string>
+    <string name="about_title">Tentang Pembuat</string>
+    <string name="about_creator_1">1. Yosep F.B. Atarodang (021240137)</string>
+    <string name="about_creator_2">2. Yohanes Yufrin Horong (021240133)</string>
+    <string name="about_footer">create by love D24</string>
+    <string name="realtime_hint">Arahkan kamera ke dokumen, lalu ambil gambar</string>
+    <string name="realtime_capture">Ambil Gambar</string>
+    <string name="realtime_close">Tutup</string>
+    <string name="realtime_permission_denied">Izin kamera ditolak</string>
+    <string name="realtime_capture_failed">Gagal mengambil gambar</string>
     <string name="beranda_recent_title">Riwayat Terbaru</string>
     <string name="beranda_see_all">Lihat Semua</string>
     <string name="beranda_empty_title">Belum ada riwayat</string>

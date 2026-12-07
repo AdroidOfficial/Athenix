@@ -74,6 +74,17 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
     private val _showOriginal = MutableStateFlow<Boolean>(false)
     val showOriginal = _showOriginal.asStateFlow()
 
+    private val _pendingOpenCrop = MutableStateFlow<Boolean>(false)
+    val pendingOpenCrop = _pendingOpenCrop.asStateFlow()
+
+    fun markPendingOpenCrop() {
+        _pendingOpenCrop.value = true
+    }
+
+    fun consumePendingOpenCrop() {
+        _pendingOpenCrop.value = false
+    }
+
     private val _imageProcessingComplete = MutableStateFlow<Boolean>(false)
     val imageProcessingComplete = _imageProcessingComplete.asStateFlow()
 

@@ -74,9 +74,14 @@ class BerandaFragment : Fragment() {
             pickFromGallery.launch(intent)
         }
 
-        // Camera button - buka kamera via ScanFragment
+        // Camera button - buka kamera sistem (bukan realtime)
         binding.btnKamera.setOnClickListener {
             findNavController().navigate(R.id.action_berandaFragment_to_scanFragment)
+        }
+
+        // Creator icon di samping headline - tentang pembuat
+        binding.btnAbout.setOnClickListener {
+            showAboutDialog()
         }
 
         // Lihat Semua -> Riwayat
@@ -92,6 +97,14 @@ class BerandaFragment : Fragment() {
         viewModel.history.observe(viewLifecycleOwner) { items ->
             updateHistoryUi(items)
         }
+    }
+
+    private fun showAboutDialog() {
+        val dialogView = layoutInflater.inflate(R.layout.dialog_about, null)
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+            .setView(dialogView)
+            .setPositiveButton(R.string.ok, null)
+            .show()
     }
 
     private fun updateHistoryUi(items: List<HistoryItem>) {

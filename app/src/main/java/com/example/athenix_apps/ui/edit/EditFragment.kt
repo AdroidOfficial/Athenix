@@ -93,6 +93,12 @@ class EditFragment : Fragment() {
         // Step indicator
         binding.stepIndicator.setCurrent(2)
 
+        // Realtime scan capture lands here: open dynamic crop adjustment directly
+        if (viewModel.pendingOpenCrop.value) {
+            viewModel.consumePendingOpenCrop()
+            findNavController().navigate(R.id.action_editFragment_to_cropFragment)
+        }
+
         // Segmented switch: Asli | Hasil Scan
         binding.segmentedSwitch.addOnButtonCheckedListener { _, checkedId, isChecked ->
             if (isChecked) {

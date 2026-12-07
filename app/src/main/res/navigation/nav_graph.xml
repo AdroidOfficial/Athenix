@@ -31,6 +31,27 @@
             app:exitAnim="@anim/fade_out"
             app:popEnterAnim="@anim/fade_in"
             app:popExitAnim="@anim/fade_out" />
+        <action
+            android:id="@+id/action_berandaFragment_to_realtimeScanFragment"
+            app:destination="@id/realtimeScanFragment"
+            app:enterAnim="@anim/fade_in"
+            app:exitAnim="@anim/fade_out"
+            app:popEnterAnim="@anim/fade_in"
+            app:popExitAnim="@anim/fade_out" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/realtimeScanFragment"
+        android:name="com.example.athenix_apps.ui.scan.RealtimeScanFragment"
+        android:label="Scan Realtime"
+        tools:layout="@layout/fragment_realtime_scan">
+        <action
+            android:id="@+id/action_realtimeScanFragment_to_editFragment"
+            app:destination="@id/editFragment"
+            app:enterAnim="@anim/fade_in"
+            app:exitAnim="@anim/fade_out"
+            app:popEnterAnim="@anim/fade_in"
+            app:popExitAnim="@anim/fade_out" />
     </fragment>
 
     <fragment

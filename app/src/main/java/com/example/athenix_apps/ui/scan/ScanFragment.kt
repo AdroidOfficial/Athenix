@@ -159,6 +159,7 @@ class ScanFragment : Fragment() {
                 if (file != null && file.exists() && file.length() > 0) {
                     Log.d(TAG, "Photo captured: ${file.length()} bytes")
                     photoUri?.let {
+                        viewModel.onImageChosen(it)
                         // Show scanning animation then process
                         showScanningAndProcess()
                     }
