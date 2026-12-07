@@ -7,14 +7,14 @@
 <p align="center"><b>Dari foto, Jadi Dokumen.</b></p>
 
 <p align="center">
-  <a href="https://share.adroidofficial.my.id/download.php?code=dce324"><b>Download APK Athenix</b></a>
+  <a href="https://share.adroidofficial.my.id/download.php?code=c87abe"><b>Download APK Athenix</b></a>
 </p>
 
 Aplikasi Android untuk mengubah foto dokumen menjadi hasil scan/PDF yang rapi.
 
 ## Download
 
-APK terbaru dapat diunduh di: https://share.adroidofficial.my.id/download.php?code=dce324
+APK terbaru dapat diunduh di: https://share.adroidofficial.my.id/download.php?code=c87abe
 
 ## Fitur
 
