@@ -26,16 +26,24 @@ class StepIndicatorView @JvmOverloads constructor(
 
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        textSize = 14f * scaledDensity
-        isFakeBoldText = false
+        textSize = 15f * scaledDensity
+        isFakeBoldText = true
         textAlign = Paint.Align.CENTER
     }
 
     private var currentStep = 1
-    private val segmentHeight = 6f * density
-    private val segmentCornerRadius = 3f * density
-    private val gap = 8f * density
+    private val segmentHeight = 8f * density
+    private val segmentCornerRadius = 4f * density
+    private val gap = 12f * density
+    private val textToBarGap = 10f * density
+    private val verticalPadding = 8f * density
     private var text = "1/3"
+
+    private val textHeight: Float
+        get() = textPaint.fontMetrics.descent - textPaint.fontMetrics.ascent
+
+    private val contentHeight: Float
+        get() = verticalPadding * 2 + textHeight + textToBarGap + segmentHeight
 
     init {
         attrs?.let { a ->
@@ -57,7 +65,7 @@ class StepIndicatorView @JvmOverloads constructor(
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val desiredHeight = (segmentHeight * 3).toInt() + (gap * 2).toInt() + (textPaint.textSize + 8).toInt()
+        val desiredHeight = contentHeight.toInt()
         val heightMode = MeasureSpec.getMode(heightMeasureSpec)
         val heightSize = MeasureSpec.getSize(heightMeasureSpec)
 
@@ -76,29 +84,25 @@ class StepIndicatorView @JvmOverloads constructor(
         val width = measuredWidth.toFloat()
         val height = measuredHeight.toFloat()
 
+        // Center the whole block vertically if the view got extra height.
+        val top = (height - contentHeight) / 2
+
+        // Label centered above the bars, with clear breathing room.
+        val baseline = top + verticalPadding - textPaint.fontMetrics.ascent
+        textPaint.color = ContextCompat.getColor(context, R.color.ink)
+        canvas.drawText(text, width / 2, baseline, textPaint)
+
+        // Three segments in one neat row.
         val segmentWidth = (width - gap * 2) / 3
-        val startY = (height - (segmentHeight * 3 + gap * 2 + textPaint.textSize + 8)) / 2
-        var y = startY
-
-        // Draw text
-        paint.color = ContextCompat.getColor(context, R.color.ink)
-        canvas.drawText(text, width / 2, y + textPaint.textSize, textPaint)
-        y += textPaint.textSize + 8
-
-        // Draw 3 segments
+        val barY = top + verticalPadding + textHeight + textToBarGap
         for (i in 1..3) {
-            val x = gap + (i - 1) * (segmentWidth + gap)
-            val rect = RectF(x, y, x + segmentWidth, y + segmentHeight)
+            val x = (i - 1) * (segmentWidth + gap)
+            val rect = RectF(x, barY, x + segmentWidth, barY + segmentHeight)
 
-            if (i < currentStep) {
-                // Done - teal
-                paint.color = ContextCompat.getColor(context, R.color.fresh_teal)
-            } else if (i == currentStep) {
-                // Current - teal
-                paint.color = ContextCompat.getColor(context, R.color.fresh_teal)
+            paint.color = if (i <= currentStep) {
+                ContextCompat.getColor(context, R.color.fresh_teal)
             } else {
-                // Upcoming - outline_variant
-                paint.color = ContextCompat.getColor(context, R.color.outline_variant)
+                ContextCompat.getColor(context, R.color.outline_variant)
             }
 
             canvas.drawRoundRect(rect, segmentCornerRadius, segmentCornerRadius, paint)
