@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
@@ -467,13 +468,19 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
     }
 
 
-    fun renamePdf(newName: String) {
-        val sanitized = PdfExporter.sanitizeFileName(newName)
-        if (sanitized.isEmpty() || !sanitized.endsWith(".pdf")) return
+    fun renamePdf(newName: String, onResult: (Boolean) -> Unit = {}) {
+        var sanitized = PdfExporter.sanitizeFileName(newName)
+        if (!sanitized.endsWith(".pdf", ignoreCase = true)) sanitized += ".pdf"
+        // "." or ".pdf" alone is not a usable base name
+        if (sanitized.length <= 4) {
+            onResult(false)
+            return
+        }
 
         _pdfFileName.value = sanitized
 
         viewModelScope.launch(Dispatchers.IO) {
+            var success = false
             try {
                 val currentState = _exportState.value
                 if (currentState is ExportState.Success) {
@@ -482,12 +489,17 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
                     val uri: Uri = currentState.pdfUri
                     val values = ContentValues()
                     values.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, sanitized)
-                    resolver.update(uri, values, null, null)
-                    // ignore return value
+                    val updated = resolver.update(uri, values, null, null)
+                    if (updated > 0) {
+                        repository.renamePdf(uri.toString(), sanitized)
+                        _exportState.value = currentState.copy(pdfFileName = sanitized)
+                        success = true
+                    }
                 }
             } catch (e: Exception) {
-                // Ignore rename errors
+                success = false
             }
+            withContext(Dispatchers.Main) { onResult(success) }
         }
     }
 

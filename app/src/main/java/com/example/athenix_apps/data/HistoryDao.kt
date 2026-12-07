@@ -17,6 +17,9 @@ interface HistoryDao {
     @Query("SELECT * FROM history WHERE originalFileName LIKE '%' || :q || '%' OR pdfFileName LIKE '%' || :q || '%' ORDER BY accessedAt DESC")
     fun search(q: String): Flow<List<HistoryEntity>>
 
+    @Query("UPDATE history SET pdfFileName = :name WHERE pdfUri = :uri")
+    suspend fun updatePdfFileName(uri: String, name: String)
+
     @Delete
     suspend fun delete(item: HistoryEntity)
 }

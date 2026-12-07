@@ -72,6 +72,10 @@
     <string name="hasil_step">Langkah 3 dari 3</string>
     <string name="hasil_success">PDF berhasil dibuat</string>
     <string name="hasil_filename_label">Nama berkas</string>
+    <string name="hasil_save_name">Simpan Nama</string>
+    <string name="hasil_name_saved">Nama PDF disimpan</string>
+    <string name="hasil_name_save_failed">Nama PDF gagal disimpan</string>
+    <string name="hasil_name_invalid">Nama berkas tidak valid</string>
     <string name="hasil_open">Buka PDF</string>
     <string name="hasil_share">Bagikan</string>
     <string name="hasil_share_chooser">Bagikan PDF</string>

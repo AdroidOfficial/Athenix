@@ -16,6 +16,7 @@ import androidx.navigation.fragment.findNavController
 import com.example.athenix_apps.R
 import com.example.athenix_apps.ScanViewModel
 import com.example.athenix_apps.databinding.FragmentHasilBinding
+import com.example.athenix_apps.scan.PdfExporter
 import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
@@ -75,6 +76,25 @@ class HasilFragment : Fragment() {
                 }
             }
         })
+
+        // Simpan Nama button - actually rename the file in MediaStore + history
+        binding.btnSimpanNama.setOnClickListener {
+            val newName = binding.etFileName.text?.toString().orEmpty()
+            viewModel.renamePdf(newName) { success ->
+                if (_binding == null) return@renamePdf
+                val base = PdfExporter.sanitizeFileName(newName)
+                val effective = if (base.endsWith(".pdf", true)) base else "$base.pdf"
+                val msg = when {
+                    effective.length <= 4 -> R.string.hasil_name_invalid
+                    success -> {
+                        binding.etFileName.setText(effective)
+                        R.string.hasil_name_saved
+                    }
+                    else -> R.string.hasil_name_save_failed
+                }
+                Snackbar.make(binding.root, msg, Snackbar.LENGTH_SHORT).show()
+            }
+        }
 
         // Buka PDF button
         binding.btnBukaPdf.setOnClickListener {

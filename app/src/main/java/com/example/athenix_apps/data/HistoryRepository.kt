@@ -16,5 +16,7 @@ class HistoryRepository(private val dao: HistoryDao) {
 
     suspend fun insert(item: HistoryEntity): Long = dao.insert(item)
 
+    suspend fun renamePdf(uri: String, name: String) = dao.updatePdfFileName(uri, name)
+
     suspend fun delete(item: HistoryEntity) = dao.delete(item)
 }
