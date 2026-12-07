@@ -5,14 +5,18 @@ import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.pdf.PdfDocument
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.io.IOException
 import java.io.OutputStream
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -85,6 +89,22 @@ object PdfExporter {
         }
 
         pdfDocument.close()
+
+        // Wait until MediaStore has indexed the file. Without this, viewers
+        // opened immediately from the success screen can render a blank page
+        // even though the file on disk is complete.
+        val filePath = File(
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+            "Athenix/$fileName"
+        ).absolutePath
+        val latch = CountDownLatch(1)
+        MediaScannerConnection.scanFile(
+            context,
+            arrayOf(filePath),
+            arrayOf("application/pdf")
+        ) { _, _ -> latch.countDown() }
+        latch.await(5, TimeUnit.SECONDS)
+
         uri
     }
 

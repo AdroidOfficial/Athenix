@@ -41,7 +41,8 @@ class HistoryAdapter(
         private val pdfLabel: TextView = itemView.findViewById(R.id.historyPdfLabel)
 
         fun bind(item: HistoryItem, isFirst: Boolean) {
-            fileName.text = item.originalFileName
+            // Show the PDF file name (renamable), not the source photo name.
+            fileName.text = item.pdfFileName.ifBlank { item.originalFileName }
             timestamp.text = item.accessedLabel
 
             Glide.with(itemView.context)
