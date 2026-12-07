@@ -9,7 +9,6 @@
     <string name="about_creator_1">1. Yosep F.B. Atarodang (021240137)</string>
     <string name="about_creator_2">2. Yohanes Yufrin Horong (021240133)</string>
     <string name="about_footer">create by love D24</string>
-    <string name="realtime_hint">Arahkan kamera ke dokumen, lalu ambil gambar</string>
     <string name="realtime_capture">Ambil Gambar</string>
     <string name="realtime_close">Tutup</string>
     <string name="realtime_permission_denied">Izin kamera ditolak</string>

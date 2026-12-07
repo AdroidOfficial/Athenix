@@ -9,34 +9,25 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="top|center_horizontal"
-        android:layout_marginTop="24dp"
-        android:background="#80000000"
-        android:paddingHorizontal="16dp"
-        android:paddingVertical="8dp"
-        android:text="@string/realtime_hint"
-        android:textColor="@color/white"
-        android:textAppearance="?attr/textAppearanceBodyMedium" />
-
-    <com.google.android.material.button.MaterialButton
+    <ImageButton
         android:id="@+id/btnCloseRealtime"
-        style="@style/Widget.Athenix.Button.Secondary"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
         android:layout_gravity="top|start"
         android:layout_margin="16dp"
-        android:text="@string/realtime_close" />
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/realtime_close"
+        android:src="@drawable/ic_close" />
 
-    <com.google.android.material.button.MaterialButton
+    <ImageButton
         android:id="@+id/btnCapture"
-        style="@style/Widget.Athenix.Button.Primary"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+        android:layout_width="76dp"
+        android:layout_height="76dp"
         android:layout_gravity="bottom|center_horizontal"
         android:layout_marginBottom="32dp"
-        android:text="@string/realtime_capture" />
+        android:background="@drawable/shutter_background"
+        android:contentDescription="@string/realtime_capture"
+        android:padding="18dp"
+        android:src="@drawable/ic_capture" />
 
 </FrameLayout>
