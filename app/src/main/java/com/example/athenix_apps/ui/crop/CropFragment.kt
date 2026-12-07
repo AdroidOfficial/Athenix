@@ -45,16 +45,14 @@ class CropFragment : Fragment() {
                 if (bitmap != null) {
                     binding.ivCropPreview.setImageBitmap(bitmap)
                     binding.cropOverlay.setSourceBitmap(bitmap)
-                    val w = bitmap.width
-                    val h = bitmap.height
-                    val imageRect = android.graphics.Rect(0, 0, w, h)
-                    viewModel.corners.value?.let { corners ->
-                        if (corners.size == 4) {
-                            binding.cropOverlay.setCorners(corners, imageRect, w, h)
-                        }
-                    }
+                    applyCornersToOverlay(bitmap)
                 }
             }
+        }
+
+        // Re-map overlay once the ImageView has its final size (fitCenter rect)
+        binding.ivCropPreview.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            viewModel.previewBitmap.value?.let { applyCornersToOverlay(it) }
         }
 
         // Listen for corner changes from overlay
@@ -74,8 +72,7 @@ class CropFragment : Fragment() {
                     PointF(w - inset, h - inset),
                     PointF(inset, h - inset)
                 )
-                val imageRect = android.graphics.Rect(0, 0, bitmap.width, bitmap.height)
-                binding.cropOverlay.setCorners(defaultCorners, imageRect, bitmap.width, bitmap.height)
+                binding.cropOverlay.setCorners(defaultCorners, displayRect(bitmap), bitmap.width, bitmap.height)
                 viewModel.updateCorners(defaultCorners)
             }
         }
@@ -88,6 +85,28 @@ class CropFragment : Fragment() {
                 }
             }
             findNavController().popBackStack()
+        }
+    }
+
+    /** Rect (in view coordinates) where the fitCenter ImageView actually draws the bitmap. */
+    private fun displayRect(bitmap: Bitmap): android.graphics.Rect {
+        val vw = binding.ivCropPreview.width
+        val vh = binding.ivCropPreview.height
+        if (vw <= 0 || vh <= 0) return android.graphics.Rect(0, 0, bitmap.width, bitmap.height)
+        val scale = minOf(vw.toFloat() / bitmap.width, vh.toFloat() / bitmap.height)
+        val dw = (bitmap.width * scale).toInt()
+        val dh = (bitmap.height * scale).toInt()
+        val left = (vw - dw) / 2
+        val top = (vh - dh) / 2
+        return android.graphics.Rect(left, top, left + dw, top + dh)
+    }
+
+    private fun applyCornersToOverlay(bitmap: Bitmap) {
+        binding.ivCropPreview.post {
+            val corners = viewModel.corners.value
+            if (corners != null && corners.size == 4) {
+                binding.cropOverlay.setCorners(corners, displayRect(bitmap), bitmap.width, bitmap.height)
+            }
         }
     }
 

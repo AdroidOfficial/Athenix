@@ -114,22 +114,44 @@ class CropOverlayView @JvmOverloads constructor(
         this.sourceBitmap = bitmap
     }
 
+    // Corners are stored in bitmap coordinates; the view shows the bitmap
+    // scaled into [imageRect], so drawing/touch must map between the two.
+    private fun bitmapToView(p: PointF): PointF {
+        if (bitmapWidth <= 0 || bitmapHeight <= 0 || imageRect.width() <= 0 || imageRect.height() <= 0) return p
+        return PointF(
+            imageRect.left + p.x / bitmapWidth * imageRect.width(),
+            imageRect.top + p.y / bitmapHeight * imageRect.height()
+        )
+    }
+
+    private fun viewToBitmap(x: Float, y: Float): PointF {
+        if (bitmapWidth <= 0 || bitmapHeight <= 0 || imageRect.width() <= 0 || imageRect.height() <= 0) {
+            return PointF(x, y)
+        }
+        return PointF(
+            (x - imageRect.left) / imageRect.width() * bitmapWidth,
+            (y - imageRect.top) / imageRect.height() * bitmapHeight
+        )
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         if (corners.size != 4) return
 
+        val viewCorners = corners.map { bitmapToView(it) }
+
         // Draw dashed lines connecting corners
         val path = Path()
-        path.moveTo(corners[0].x, corners[0].y)
-        for (i in 1 until corners.size) {
-            path.lineTo(corners[i].x, corners[i].y)
+        path.moveTo(viewCorners[0].x, viewCorners[0].y)
+        for (i in 1 until viewCorners.size) {
+            path.lineTo(viewCorners[i].x, viewCorners[i].y)
         }
         path.close()
         canvas.drawPath(path, dashedPaint)
 
         // Draw handles
         for (i in corners.indices) {
-            val corner = corners[i]
+            val corner = viewCorners[i]
             val isSnapped = isCornerSnapped(i)
             
             // Draw snap indicator ring when snapped
@@ -167,8 +189,11 @@ class CropOverlayView @JvmOverloads constructor(
             }
             MotionEvent.ACTION_MOVE -> {
                 if (selectedCorner != -1) {
-                    val newX = event.x.coerceIn(imageRect.left.toFloat(), imageRect.right.toFloat())
-                    val newY = event.y.coerceIn(imageRect.top.toFloat(), imageRect.bottom.toFloat())
+                    val bitmapPoint = viewToBitmap(event.x, event.y)
+                    val maxX = if (bitmapWidth > 0) bitmapWidth.toFloat() else imageRect.right.toFloat()
+                    val maxY = if (bitmapHeight > 0) bitmapHeight.toFloat() else imageRect.bottom.toFloat()
+                    val newX = bitmapPoint.x.coerceIn(0f, maxX)
+                    val newY = bitmapPoint.y.coerceIn(0f, maxY)
 
                     // Update loupe position
                     loupeCenterX = event.x
@@ -211,8 +236,9 @@ class CropOverlayView @JvmOverloads constructor(
 
     private fun findTouchedCorner(x: Float, y: Float): Int {
         for (i in corners.indices) {
-            val dx = x - corners[i].x
-            val dy = y - corners[i].y
+            val viewCorner = bitmapToView(corners[i])
+            val dx = x - viewCorner.x
+            val dy = y - viewCorner.y
             if (dx * dx + dy * dy <= touchSlop * touchSlop) {
                 return i
             }
@@ -271,9 +297,12 @@ class CropOverlayView @JvmOverloads constructor(
     }
 
     private fun constrainCorners(corners: MutableList<PointF>) {
+        // Corners live in bitmap space; clamp to bitmap bounds.
+        val maxX = if (bitmapWidth > 0) bitmapWidth.toFloat() else imageRect.right.toFloat()
+        val maxY = if (bitmapHeight > 0) bitmapHeight.toFloat() else imageRect.bottom.toFloat()
         for (corner in corners) {
-            corner.x = corner.x.coerceIn(imageRect.left.toFloat(), imageRect.right.toFloat())
-            corner.y = corner.y.coerceIn(imageRect.top.toFloat(), imageRect.bottom.toFloat())
+            corner.x = corner.x.coerceIn(0f, maxX)
+            corner.y = corner.y.coerceIn(0f, maxY)
         }
 
         corners[0].x = corners[0].x.coerceAtMost(corners[1].x - 20)

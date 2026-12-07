@@ -6,17 +6,18 @@
     android:layout_height="match_parent"
     android:background="#000000">
 
-    <com.example.athenix_apps.ui.view.CropOverlayView
-        android:id="@+id/cropOverlay"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent" />
-
     <ImageView
         android:id="@+id/ivCropPreview"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:scaleType="fitCenter"
         tools:src="@tools:sample/avatars" />
+
+    <!-- Overlay HARUS di atas ImageView, kalau tidak garis deteksi tertutup foto -->
+    <com.example.athenix_apps.ui.view.CropOverlayView
+        android:id="@+id/cropOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
 
     <FrameLayout
         android:layout_width="match_parent"
