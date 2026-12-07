@@ -46,6 +46,8 @@
                 android:layout_marginTop="4dp"
                 android:textAppearance="?attr/textAppearanceBodyMedium"
                 android:textColor="?attr/colorOnSurfaceVariant"
+                android:maxLines="1"
+                android:ellipsize="end"
                 tools:text="26 Nov 2026, 14:32" />
 
         </LinearLayout>

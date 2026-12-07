@@ -50,7 +50,7 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="@string/beranda_headline"
-                    android:textAppearance="?attr/textAppearanceHeadlineLarge" />
+                    android:textAppearance="?attr/textAppearanceHeadlineMedium" />
 
                 <ImageButton
                     android:id="@+id/btnAbout"
