@@ -35,7 +35,7 @@ class StepIndicatorView @JvmOverloads constructor(
     private val segmentHeight = 6f * density
     private val segmentCornerRadius = 3f * density
     private val gap = 8f * density
-    private var text = "Langkah 1 dari 3"
+    private var text = "1/3"
 
     init {
         attrs?.let { a ->
@@ -53,7 +53,7 @@ class StepIndicatorView @JvmOverloads constructor(
     }
 
     private fun updateText() {
-        text = "Langkah $currentStep dari 3"
+        text = "$currentStep/3"
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {

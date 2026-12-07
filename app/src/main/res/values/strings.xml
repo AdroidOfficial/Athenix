@@ -25,7 +25,7 @@
 
     <!-- Pilih Gambar -->
     <string name="pilih_title">Pilih Gambar</string>
-    <string name="pilih_step">Langkah 1 dari 3</string>
+    <string name="pilih_step">1/3</string>
     <string name="pilih_continue">Lanjutkan</string>
     <string name="pilih_open_gallery">Buka galeri sistem</string>
     <string name="pilih_permission_denied">Izinkan akses galeri agar Athenix bisa menampilkan fotomu</string>
@@ -37,7 +37,7 @@
 
     <!-- Pratinjau dan Edit -->
     <string name="edit_title">Pratinjau dan Edit</string>
-    <string name="edit_step">Langkah 2 dari 3</string>
+    <string name="edit_step">2/3</string>
     <string name="edit_segment_original">Asli</string>
     <string name="edit_segment_result">Hasil Scan</string>
     <string name="edit_rotate">Putar</string>
@@ -60,7 +60,7 @@
     <string name="preview_content_desc">Pratinjau dokumen</string>
 
     <!-- Memproses -->
-    <string name="proses_step">Langkah 3 dari 3</string>
+    <string name="proses_step">3/3</string>
     <string name="proses_loading">Sedang mengubah gambar menjadi PDF...</string>
     <string name="proses_wait">Tunggu sebentar, PDF sedang dibuat</string>
     <string name="proses_error_title">PDF gagal dibuat</string>
@@ -68,7 +68,7 @@
     <string name="proses_back">Kembali ke Pratinjau</string>
 
     <!-- Hasil PDF -->
-    <string name="hasil_step">Langkah 3 dari 3</string>
+    <string name="hasil_step">3/3</string>
     <string name="hasil_success">PDF berhasil dibuat</string>
     <string name="hasil_filename_label">Nama berkas</string>
     <string name="hasil_save_name">Simpan Nama</string>
