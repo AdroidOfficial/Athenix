@@ -399,32 +399,25 @@ object ImageProcessor {
                 input
             }
             ScanFilter.GRAYSCALE -> {
-                if (fastMode) applyGrayscaleFast(input, brightness, contrast)
-                else applyGrayscaleEnhanced(input, brightness, contrast)
+                applyGrayscaleFast(input, brightness, contrast)
             }
             ScanFilter.WARNA_TAJAM -> {
-                if (fastMode) applyColorFast(input, brightness, contrast, 1.25f, 1.15f)
-                else applyColorEnhanced(input, brightness, contrast, 1.25f, 1.15f)
+                applyColorFast(input, brightness, contrast, 1.25f, 1.15f)
             }
             ScanFilter.HITAM_PUTIH -> {
-                if (fastMode) applyBlackWhiteFast(input, brightness, contrast)
-                else applyBlackWhiteEnhanced(input, brightness, contrast)
+                applyBlackWhiteFast(input, brightness, contrast)
             }
             ScanFilter.MAGIC_COLOR -> {
-                if (fastMode) applyColorFast(input, brightness, contrast, 1.3f, 1.2f)
-                else applyColorEnhanced(input, brightness, contrast, 1.3f, 1.2f)
+                applyColorFast(input, brightness, contrast, 1.3f, 1.2f)
             }
             ScanFilter.MAGIC_WEAK -> {
-                if (fastMode) applyColorFast(input, brightness, contrast, 1.15f, 1.08f)
-                else applyColorEnhanced(input, brightness, contrast, 1.15f, 1.08f)
+                applyColorFast(input, brightness, contrast, 1.15f, 1.08f)
             }
             ScanFilter.BLACKBOARD -> {
-                if (fastMode) applyBlackboardFast(input, brightness, contrast)
-                else applyBlackboardEnhanced(input, brightness, contrast)
+                applyBlackboardFast(input, brightness, contrast)
             }
             ScanFilter.BLACKBOARD_REVERSE -> {
-                if (fastMode) applyBlackboardReverseFast(input, brightness, contrast)
-                else applyBlackboardReverseEnhanced(input, brightness, contrast)
+                applyBlackboardReverseFast(input, brightness, contrast)
             }
             ScanFilter.ECONOMY -> {
                 val cm = createColorMatrix(0.9f, contrast, brightness)

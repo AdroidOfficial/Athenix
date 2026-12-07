@@ -150,6 +150,36 @@ class ImageProcessorTest {
     }
 
     @Test
+    fun exportFilterMatchesPreviewFilterForEveryFilter() = runBlocking {
+        // Small enough that fastMode does not downscale: both pipelines must match pixel-for-pixel.
+        val src = documentBitmap(240, 180)
+        val w = src.width
+        val h = src.height
+        // Add colour so grayscale/color divergences are visible.
+        val px = IntArray(w * h)
+        src.getPixels(px, 0, w, 0, 0, w, h)
+        for (i in px.indices) {
+            val p = px[i]
+            px[i] = Color.argb(255, Color.red(p), (Color.green(p) * 0.7f).toInt(), (Color.blue(p) * 0.5f).toInt())
+        }
+        src.setPixels(px, 0, w, 0, 0, w, h)
+
+        for (filter in ScanFilter.values()) {
+            val preview = ImageProcessor.applyFilter(src, filter, 1.1f, 1.2f, fastMode = true)
+            val exported = ImageProcessor.applyFilter(src, filter, 1.1f, 1.2f, fastMode = false)
+            assertEquals("size mismatch for $filter", preview.width, exported.width)
+            assertEquals("size mismatch for $filter", preview.height, exported.height)
+            val a = IntArray(w * h)
+            val b = IntArray(w * h)
+            preview.getPixels(a, 0, w, 0, 0, w, h)
+            exported.getPixels(b, 0, w, 0, 0, w, h)
+            var diff = 0
+            for (i in a.indices) if (a[i] != b[i]) diff++
+            assertEquals("PDF filter differs from preview for $filter: $diff pixels", 0, diff)
+        }
+    }
+
+    @Test
     fun exportPipelineWritesVisiblePdfPage() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val src = documentBitmap()
